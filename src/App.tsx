@@ -5,6 +5,7 @@ import { Gym } from './Gym'
 import { Todo } from './Todo'
 import { Overview } from './Overview'
 import { importText, Records } from './Records'
+import { isDemo } from './demo'
 import { clearImport, decodeImport, describeImport, pendingImport } from './linkImport'
 import { gymAhead, addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
 import { folderUrl, isSyncing, resumeSync, useSyncState } from './sync/driveSync'
@@ -84,7 +85,7 @@ function LinkImport() {
 
 function useAutoResume() {
   useEffect(() => {
-    if (isSyncing()) return
+    if (isSyncing() || isDemo()) return
     const cleanup = () => { window.removeEventListener('pointerdown', resume, true); window.removeEventListener('keydown', resume, true) }
     function resume() { cleanup(); if (!isSyncing()) resumeSync('auto').catch(() => { /* quiet */ }) }
     window.addEventListener('pointerdown', resume, true)
@@ -102,12 +103,13 @@ function SyncBar() {
   return (
     <div className="sync">
       <span className="who">{user?.name}</span>
+      {isDemo() ? <span>Demo with made-up data. Nothing is saved to Drive.</span> : <>
       {s.syncing ? <span>Saved to Drive{ago !== null ? (ago < 1 ? ' just now' : ` ${ago} min ago`) : ''}</span>
         : s.connecting ? <span>Connecting to Drive…</span>
         : <span>{s.error ? s.error : 'Saved on this device. Tap anywhere to reconnect Drive.'}</span>}
       {!s.syncing && !s.connecting && <button className="b sm" onClick={() => resumeSync(s.error ? 'consent' : 'reconnect').catch(() => {})}>{s.error ? 'Retry' : 'Reconnect'}</button>}
-      {s.folderId && <a href={folderUrl(s.folderId)} target="_blank" rel="noreferrer">Drive folder</a>}
-      <button className="b g sm" onClick={signOut}>Sign out</button>
+      {s.folderId && <a href={folderUrl(s.folderId)} target="_blank" rel="noreferrer">Drive folder</a>}</>}
+      <button className="b g sm" onClick={signOut}>{isDemo() ? 'Leave demo' : 'Sign out'}</button>
     </div>
   )
 }

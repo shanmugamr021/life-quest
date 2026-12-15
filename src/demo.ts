@@ -1,0 +1,69 @@
+// Demo mode (?demo in the address): a made-up player, so every screen can be seen without signing in.
+// Nothing here is anyone's real data, nothing is saved to Drive, and it never touches a signed-in account.
+import type { GymPlan, Routine } from './data'
+import { importRecords, lifeSnapshot, logSleep, logWorkout, tickRoutine } from './store'
+
+export const isDemo = () => { try { return new URLSearchParams(location.search).has('demo') } catch { return false } }
+
+const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
+export function seedDemo() {
+  if ((JSON.parse(lifeSnapshot()).records ?? []).length) return
+  const gym: GymPlan = { time: '7:00 AM', start: day(-10), days: [
+    { id: 'd1', name: 'Day 1', focus: 'Legs & Core', exercises: [{ name: 'Goblet Squat', sets: 3, reps: '12' }, { name: 'Lunges', sets: 3, reps: '10 each' }, { name: 'Plank', sets: 3, reps: '45 s' }] },
+    { id: 'd2', name: 'Day 2', focus: 'Chest & Triceps', exercises: [{ name: 'Push-ups', sets: 3, reps: '15' }, { name: 'Dumbbell Press', sets: 3, reps: '10' }] },
+    { id: 'd3', name: 'Day 3', focus: 'Back & Biceps', exercises: [{ name: 'Rows', sets: 3, reps: '12' }, { name: 'Curls', sets: 3, reps: '12' }] },
+    { id: 'd4', name: 'Day 4', focus: 'Shoulders', exercises: [{ name: 'Overhead Press', sets: 3, reps: '10' }] },
+    { id: 'd5', name: 'Day 5', focus: 'Full Body', exercises: [{ name: 'Deadlift', sets: 3, reps: '8' }] },
+  ] }
+  const r = (id: string, title: string, conf: string, per: Routine['per'], target: number, extra: Partial<Routine> = {}): Routine =>
+    ({ id, title, conf, stat: 'charm', per, target, done: [], updatedAt: 0, ...extra } as Routine)
+  const routines = [
+    r('dm-gym', 'Gym session', 'gym', 'day', 1, { stat: 'guts', time: '7:00 AM', auto: 'workout' }),
+    r('dm-read', 'Read a book', 'lit', 'day', 1, { stat: 'knowledge' }),
+    r('dm-bed', 'Bedtime story', 'bed', 'day', 1, { stat: 'kindness' }),
+    r('dm-write', 'Story writing time', 'write', 'week', 3, { time: '9:00 PM' }),
+    r('dm-learn', 'Learning: algorithms', 'scaler', 'week', 5, { stat: 'knowledge' }),
+    r('dm-run', 'Run', 'run', 'week', 3, { stat: 'guts' }),
+    r('dm-watch', 'Watch a movie or anime', 'anime', 'week', 2, { stat: 'kindness' }),
+    r('dm-contest', 'Finish a contest story', 'contest', 'month', 2),
+    r('dm-o1', 'Send the application form', 'job', 'once', 1, { stat: 'proficiency', due: day(-2) }),
+    r('dm-o2', 'Mock interview', 'job', 'once', 1, { stat: 'proficiency', due: day(0), time: '6:00 PM' }),
+    r('dm-o3', 'Book launch in town', 'lit', 'once', 1, { due: day(3), time: '4:00 PM' }),
+    r('dm-o4', 'Pick a race', 'run', 'once', 1, { stat: 'guts' }),
+  ]
+  const recs = [
+    { kind: 'book' as const, title: 'The Hobbit', sub: 'J. R. R. Tolkien', status: 'finished', date: day(-20), rating: 4.5 },
+    { kind: 'book' as const, title: 'Dune', sub: 'Frank Herbert', status: 'reading', progress: 220, total: 600 },
+    { kind: 'book' as const, title: 'Sapiens', sub: 'Yuval Noah Harari', status: 'to read' },
+    { kind: 'watch' as const, title: 'Spirited Away', sub: 'Anime film', status: 'watched', date: day(-5), rating: 5 },
+    { kind: 'watch' as const, title: 'Frieren', sub: 'Anime series', status: 'watching', progress: 14, total: 28 },
+    { kind: 'game' as const, title: 'Astro Bot', sub: 'PS5', status: 'platinum', date: day(-30), rating: 5 },
+    { kind: 'game' as const, title: 'Elden Ring', sub: 'PS5', status: 'playing', progress: 40, total: 100 },
+    { kind: 'interview' as const, title: 'Acme Corp', sub: '.NET developer, round 1', status: 'cleared', date: day(-3) },
+    { kind: 'interview' as const, title: 'Globex', sub: 'Full stack, technical', status: 'scheduled', date: day(1) },
+    { kind: 'writing' as const, title: 'The Lighthouse Keeper', sub: 'Short story', status: 'drafting', chapters: [{ id: 'dm-c1', at: day(-4), title: 'Chapter 1', text: 'The lamp had not gone dark in forty years.' }, { id: 'dm-c2', at: day(-1), title: 'Chapter 2', text: 'Then one night, it did.' }] },
+    { kind: 'event' as const, title: 'Poetry evening', sub: 'Town library', status: 'attended', date: day(-8) },
+    { kind: 'project' as const, title: 'Life Quest', sub: 'React', status: 'active', progress: 70, total: 100 },
+    { kind: 'cert' as const, title: 'Cloud fundamentals', sub: 'Example Institute', status: 'earned', date: day(-60) },
+  ]
+  importRecords(recs, 'demo data', {
+    story: [
+      { id: 'dm-s1', title: 'Update the resume', detail: 'Done last week', done: true, doneAt: day(-6) },
+      { id: 'dm-s2', title: 'Clear round 1', detail: 'Acme Corp', done: true, doneAt: day(-3) },
+      { id: 'dm-s3', title: 'Technical round', detail: `Globex, ${day(1)}`, when: `${day(1)}T10:00`, done: false },
+      { id: 'dm-s4', title: 'Get the offer', detail: 'The final boss', done: false, boss: true },
+    ],
+    agenda: [
+      { date: day(0), time: '6:00 PM', title: 'Mock interview', key: true },
+      { date: day(1), time: '10:00 AM', title: 'Globex technical round', key: true },
+      { date: day(3), time: '4:00 PM', title: 'Book launch in town' },
+    ],
+    gym, routines,
+  })
+  logWorkout(gym.days[0], day(-2), gym.days[0].exercises.map(e => ({ name: e.name, sets: e.sets, reps: e.reps, done: true, weight: '10', note: '' })), '')
+  logWorkout(gym.days[1], day(-1), gym.days[1].exercises.map(e => ({ name: e.name, sets: e.sets, reps: e.reps, done: true, weight: '8', note: '' })), '')
+  for (const [id, n] of [['dm-read', 0], ['dm-read', -1], ['dm-bed', -1], ['dm-write', -1], ['dm-learn', 0], ['dm-learn', -1], ['dm-run', -2], ['dm-contest', -9]] as const) tickRoutine(id, day(n), true)
+  logSleep('bed', { date: day(-1), time: '23:10' })
+  logSleep('wake', { date: day(0), time: '06:05' })
+}
