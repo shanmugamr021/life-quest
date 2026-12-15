@@ -154,11 +154,12 @@ export function fromList(text: string): In[] {
 /** To-do items from a starter file. Unknown channels or stats are dropped or defaulted. */
 export function routines(list: unknown): Routine[] {
   if (!Array.isArray(list)) return []
-  const pers: Per[] = ['day', 'week', 'month']
+  const pers: Per[] = ['day', 'week', 'month', 'once']
   return (list as Partial<Routine>[]).filter(r => r && typeof r.title === 'string' && CONFIDANTS.some(c => c.id === r.conf)).slice(0, 40).map((r, i) => ({
     id: typeof r.id === 'string' ? r.id : `rt-${i}`, title: r.title!.slice(0, 80), conf: r.conf!,
     stat: STATS.some(x => x.id === r.stat) ? r.stat! : CONF_STAT[r.conf!] ?? 'charm',
-    per: pers.includes(r.per as Per) ? r.per as Per : 'week', target: Math.min(31, Math.max(1, Math.round(Number(r.target) || 1))),
+    per: pers.includes(r.per as Per) ? r.per as Per : 'week', target: r.per === 'once' ? 1 : Math.min(31, Math.max(1, Math.round(Number(r.target) || 1))),
+    due: r.per === 'once' && typeof r.due === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.due) ? r.due : undefined,
     time: typeof r.time === 'string' ? r.time.slice(0, 20) : undefined, auto: r.auto === 'workout' || r.auto === 'event' ? r.auto : undefined,
     done: Array.isArray(r.done) ? r.done.filter(d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)) : [], updatedAt: 0,
   }))

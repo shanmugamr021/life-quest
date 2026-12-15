@@ -343,6 +343,7 @@ export function logWorkout(day: GymDay, date: string, sets: SetLog[], note: stri
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 /** First day of the day, week (Monday) or month that a date falls in, and the day after it ends. */
 export function period(per: Per, date: string) {
+  if (per === 'once') return { from: '0000-01-01', to: '9999-12-31' }
   const d = new Date(date + 'T00:00:00')
   if (per === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   if (per === 'month') d.setDate(1)
@@ -370,7 +371,7 @@ function tickInto(l: Life, r: Routine, date: string, on: boolean, from = '') {
   r.updatedAt = Date.now()
   const after = routineCount(l, r, date)
   const span = r.per === 'day' ? 'today' : r.per === 'week' ? 'this week' : 'this month'
-  let text = `To-do: ${r.title} ${on ? 'done' : 'unticked'} on ${date} · ${after}/${r.target} ${span}`
+  let text = `To-do: ${r.title} ${on ? 'done' : 'unticked'} on ${date}` + (r.per === 'once' ? '' : ` · ${after}/${r.target} ${span}`)
   if (before < r.target && after >= r.target) { bump(l, r.stat, 1); text += ` · target met, ${statName(r.stat)} +1` }
   else if (before >= r.target && after < r.target) { bump(l, r.stat, -1); text += ` · ${statName(r.stat)} -1` }
   l.log.push({ id: uid(), at: new Date().toISOString(), kind: 'confidant', text: text + (from ? ` from ${from}` : ''), confidant: r.conf, stat: before < r.target && after >= r.target ? r.stat : undefined })
@@ -387,7 +388,8 @@ export function tickRoutine(id: string, date: string, on: boolean) {
 }
 export function saveRoutine(r: Omit<Routine, 'id' | 'done' | 'updatedAt'> & { id?: string }) {
   const old = r.id ? life.routines?.find(x => x.id === r.id) : undefined
-  change('confidant', old ? `To-do changed: ${r.title}, ${r.target} a ${r.per}` : `To-do added: ${r.title}, ${r.target} a ${r.per}`, l => {
+  const how = r.per === 'once' ? 'one-time' + (r.due ? `, due ${r.due}` : '') : `${r.target} a ${r.per}`
+  change('confidant', old ? `To-do changed: ${r.title}, ${how}` : `To-do added: ${r.title}, ${how}`, l => {
     l.routines ??= []
     const t = old && l.routines.find(x => x.id === old.id)
     if (t) Object.assign(t, r, { updatedAt: Date.now() })
