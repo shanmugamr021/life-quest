@@ -20,7 +20,7 @@ export function guideFor(life: Life, date: string) {
     if (a.start! < b.end! && b.start! < a.end!) a.clash = b.r.title
   }
   // free time: gaps of 30 minutes or more between the first start and the last end
-  const busy = timed.map(i => [i.start!, Math.max(i.end!, i.start! + 1)] as [number, number]).sort((a, b) => a[0] - b[0])
+  const busy = timed.map(i => [i.start!, i.end!] as [number, number]).sort((a, b) => a[0] - b[0])
   const free: [number, number][] = []
   let till = busy[0]?.[1] ?? 0
   for (const [s, e] of busy.slice(1)) { if (s - till >= 30) free.push([till, s]); till = Math.max(till, e) }
