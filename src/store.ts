@@ -123,7 +123,7 @@ export const lifeSnapshot = () => JSON.stringify(life, null, 1)
 export function logCsv() {
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const rows = life.log.map(e => [e.at, e.kind, e.text, e.stat ? statName(e.stat) : '', e.confidant ? confName(e.confidant) : '', e.minutes ?? '', e.note ?? ''].map(q).join(','))
-  return ['When,Kind,What,Stat,Confidant,Minutes,Note', ...rows].join('\n')
+  return ['When,Kind,What,Stat,Life area,Minutes,Note', ...rows].join('\n')
 }
 
 /** Merge the Drive copy into ours: the newer record wins, and log entries from both are kept. */

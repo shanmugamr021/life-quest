@@ -128,12 +128,12 @@ const VIEWS = [
   ['journal', 'Journal', 'The daily journal and what it added.'],
   ['story', 'Main story', 'The job switch, objective by objective.'],
   ['calendar', 'Calendar', 'This week, day by day.'],
-  ['confidants', 'Confidants', 'Every channel of your life and its rank.'],
+  ['areas', 'Life areas', 'Every area of your life, its arcana and its rank.'],
   ['log', 'Log', 'Write down what you did.'],
   ['history', 'History', 'Every change, newest first.'],
 ] as const
 type View = typeof VIEWS[number][0]
-const readView = (): View => { const h = location.hash.slice(1) === 'shorts' ? 'writing' : location.hash.slice(1); return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
+const readView = (): View => { const raw = location.hash.slice(1), h = raw === 'shorts' ? 'writing' : raw === 'confidants' ? 'areas' : raw; return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
 
 /** One section at a time, picked from the nav or the home deck; the address (#todo, #gym…) keeps your place. */
 function useView() {
@@ -200,7 +200,7 @@ function Dashboard() {
         {view === 'journal' && <Journal />}
         {view === 'story' && <Story />}
         {view === 'calendar' && <Calendar now={now} />}
-        {view === 'confidants' && <Confidants />}
+        {view === 'areas' && <Areas />}
         {view === 'log' && <LogForm />}
         {view === 'history' && <History log={life.log} />}
       </main>
@@ -232,7 +232,7 @@ function Home({ now }: { now: Date }) {
     journal: life.journal?.fileId ? 'Linked to Drive' : 'Not linked yet',
     story: `${life.story.filter(o => o.done).length} of ${life.story.length} cleared`,
     calendar: `${life.agenda.filter(a => a.date >= t).length} coming up`,
-    confidants: `${CONFIDANTS.length} channels`,
+    areas: `${CONFIDANTS.length} areas`,
     log: `${life.log.filter(e => e.kind === 'log' && e.at.slice(0, 10) === new Date().toISOString().slice(0, 10)).length} logged today`,
     history: `${life.log.length} changes`,
   }
@@ -341,12 +341,12 @@ function Stats() {
   )
 }
 
-function Confidants() {
+function Areas() {
   const life = useLife()
   return (
-    <section className="band" id="confidants">
+    <section className="band" id="areas">
       <div className="wrap">
-        <SectionHead title="Confidants" sub="Every channel of your life, highest rank first."
+        <SectionHead title="Life areas" sub="Every area of your life with its arcana, highest rank first. These were called Confidants."
           figs={[{ label: 'average rank', n: Math.round(CONFIDANTS.reduce((a, c) => a + (life.conf[c.id] ?? 1), 0) / CONFIDANTS.length) }, { label: 'at rank 5 or more', n: CONFIDANTS.filter(c => (life.conf[c.id] ?? 1) >= 5).length, of: CONFIDANTS.length }, { label: 'maxed', n: CONFIDANTS.filter(c => (life.conf[c.id] ?? 1) >= 10).length }]} />
         <div className="cg">
           {[...CONFIDANTS].sort((a, b) => (life.conf[b.id] ?? 1) - (life.conf[a.id] ?? 1) || a.name.localeCompare(b.name)).map(c => { const r = life.conf[c.id] ?? 1; return (
@@ -461,7 +461,7 @@ function LogForm() {
           <input id="lt" value={text} onChange={e => setText(e.target.value)} placeholder="Read 30 pages" />
           <div className="two">
             <div><label htmlFor="ls">Stat it built</label><select id="ls" value={stat} onChange={e => setStat(e.target.value as StatId)}>{STATS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-            <div><label htmlFor="lc">Confidant</label><select id="lc" value={conf} onChange={e => setConf(e.target.value)}><option value="">None</option>{CONFIDANTS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <div><label htmlFor="lc">Life area</label><select id="lc" value={conf} onChange={e => setConf(e.target.value)}><option value="">None</option>{CONFIDANTS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             <div><label htmlFor="lm">Minutes</label><input id="lm" type="number" inputMode="numeric" min="0" value={mins} onChange={e => setMins(e.target.value)} /></div>
           </div>
           <label htmlFor="ln">Note</label>
@@ -490,7 +490,7 @@ function History({ log }: { log: Entry[] }) {
         <SectionHead title="History" sub="Every change, newest first, grouped by day." figs={[{ label: 'changes', n: log.length }, { label: 'this week', n: week }]} />
         <div className="inline">
           <select id="hk" aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}>
-            {[['all', 'Everything'], ['log', 'Daily logs'], ['record', 'Trackers'], ['journal', 'Journal'], ['stat', 'Stat points'], ['confidant', 'Confidant ranks'], ['story', 'Main story'], ['agenda', 'Calendar']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            {[['all', 'Everything'], ['log', 'Daily logs'], ['record', 'Trackers'], ['journal', 'Journal'], ['stat', 'Stat points'], ['confidant', 'Life area ranks'], ['story', 'Main story'], ['agenda', 'Calendar']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
           <input id="hq" value={q} onChange={e => setQ(e.target.value)} placeholder="Search" aria-label="Search history" />
         </div>
