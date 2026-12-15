@@ -106,6 +106,11 @@ export interface Entry { id: string; at: string; kind: EntryKind; text: string; 
 
 export interface SleepDay { wake?: string; bed?: string; updatedAt: number }
 
+/** A played scene with one of your characters: when, and an optional line on what happened. */
+export interface CastScene { at: string; note?: string }
+/** A character from one of your own stories. The rank grows with the scenes you play and the chapters they appear in. */
+export interface Cast { id: string; name: string; alt?: string; story: string; role?: string; arc?: string; pair?: string; scenes: CastScene[]; updatedAt?: number }
+
 export interface Life {
   v: 1
   updatedAt: number
@@ -120,6 +125,8 @@ export interface Life {
   /** Wake-up and bedtime by date (HH:MM, 24-hour). A bedtime after midnight belongs to the evening before. */
   sleep?: Record<string, SleepDay>
   journal?: { fileId: string; name: string; applied: string[] }
+  /** Characters from your own stories (Story cast). */
+  cast?: Cast[]
 }
 
 /** One day of the journal file Claude writes to Drive. Points and confidant steps are applied once per date. */

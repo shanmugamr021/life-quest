@@ -8,7 +8,7 @@ export const isDemo = () => { try { return new URLSearchParams(location.search).
 const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Bump when the demo data changes, so a browser that kept old demo data gets the new set. */
-const DEMO_VERSION = '4'
+const DEMO_VERSION = '5'
 export function freshDemo() {
   try {
     if (localStorage.getItem('life-quest-demo-version') === DEMO_VERSION) return
@@ -74,6 +74,11 @@ export function seedDemo() {
       { date: day(3), time: '4:00 PM', title: 'Book launch in town' },
     ],
     gym, routines,
+    cast: [
+      { id: 'dm-cast-keeper', name: 'Keeper', story: 'The Lighthouse Keeper', role: 'The old keeper of the lamp', arc: 'Has kept the lamp lit for forty years; the night it goes dark is where the story turns.', scenes: [{ at: day(-3), note: 'Climbed the tower in the storm' }] },
+      { id: 'dm-cast-mira', name: 'Mira', story: 'The Lighthouse Keeper', role: 'The ferry pilot', pair: 'dm-cast-ravi', arc: 'Crosses to the island every week and starts to notice the lamp.', scenes: [] },
+      { id: 'dm-cast-ravi', name: 'Ravi', story: 'The Lighthouse Keeper', role: "The keeper's grandson", pair: 'dm-cast-mira', arc: 'Comes back to the island to take over the lamp.', scenes: [{ at: day(-2) }, { at: day(-1) }] },
+    ],
   })
   logWorkout(gym.days[0], day(-2), gym.days[0].exercises.map(e => ({ name: e.name, sets: e.sets, reps: e.reps, done: true, weight: '10', note: '' })), '')
   logWorkout(gym.days[1], day(-1), gym.days[1].exercises.map(e => ({ name: e.name, sets: e.sets, reps: e.reps, done: true, weight: '8', note: '' })), '')

@@ -292,3 +292,11 @@ nav.scroll{scrollbar-width:none}nav.scroll::-webkit-scrollbar{display:none}
 .tdl .gt{display:block;font-weight:800;font-size:13px;color:var(--yel);font-style:normal}
 .tdl li.clash{border-left-color:var(--yel)}.tdl li.clash .small{color:var(--yel)}.tdl li.block{background:#22232a}
 .tdl.day li.met .tx b{text-decoration:line-through}
+.cg.cast{grid-auto-rows:auto;margin-bottom:14px}
+.cf.cc{grid-template-columns:52px minmax(0,1fr);align-items:start;padding:12px 12px 12px 0}
+.cf.cc .n{padding-top:4px}.cf .alt{color:var(--yel);font-weight:400;margin-left:6px}
+.cf.cc .small{display:block;margin-top:6px}.cf .arc{margin:8px 0 0;font-size:14px;line-height:1.45}
+.cf .tag.rom{display:inline-block;margin-top:8px;background:#3a1420;border-left:4px solid var(--red);padding:2px 8px;font-size:13px;font-weight:800}
+.cf.cc .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cf.cc .fix{margin-top:8px}
+.cf .atd{display:block;margin-top:6px}

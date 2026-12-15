@@ -1,7 +1,7 @@
 // Turns files you already have into tracker records: a Bookmory CSV export, the interview sheet
 // (downloaded as CSV), a Netflix viewing activity CSV, any watch or game list with a Title column,
 // or a Life Quest starter file (JSON). Nothing personal lives in this repo.
-import { CONF_STAT, CONFIDANTS, STATS, type AgendaItem, type GymPlan, type Objective, type Per, type Rec, type RecKind, type Routine } from './data'
+import { CONF_STAT, CONFIDANTS, STATS, type Cast, type AgendaItem, type GymPlan, type Objective, type Per, type Rec, type RecKind, type Routine } from './data'
 
 type In = Partial<Rec> & { kind: RecKind; title: string }
 
@@ -86,12 +86,12 @@ export function fromInterviews(text: string): In[] {
   }).filter(Boolean) as In[]
 }
 
-export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: TodoPatch[] }
+export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: TodoPatch[]; cast?: Cast[] }
 /** A change to a to-do you already have, by its id: only the fields given change (title, ticks and the rest stay yours). */
 export interface TodoPatch { id: string; mins?: number; time?: string; prio?: Routine['prio']; days?: number[]; target?: number }
 export function fromStarter(text: string): Starter {
   const j = JSON.parse(text) as Starter
-  if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda) && !Array.isArray(j.gym?.days) && !Array.isArray(j.routines))) throw new Error('This JSON has no records, story, agenda, gym plan or to-do list.')
+  if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda) && !Array.isArray(j.gym?.days) && !Array.isArray(j.routines) && !Array.isArray(j.cast))) throw new Error('This JSON has no records, story, agenda, gym plan, to-do list or story cast.')
   return {
     records: (j.records ?? []).filter(r => r && typeof r.title === 'string' && typeof r.kind === 'string').slice(0, 2000),
     story: (j.story ?? []).filter(o => o && typeof o.id === 'string' && typeof o.title === 'string').map(o => ({ id: o.id, title: o.title, detail: String(o.detail ?? ''), when: o.when, done: Boolean(o.done), doneAt: o.doneAt, boss: Boolean(o.boss) })),
@@ -106,7 +106,20 @@ export function fromStarter(text: string): Starter {
       days: dayList(r.days),
       target: Number(r.target) >= 1 && Number(r.target) <= 31 ? Math.round(Number(r.target)) : undefined,
     })),
+    cast: castList(j.cast),
   }
+}
+
+const str = (v: unknown, n: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined
+/** Story cast from a starter file: id, name, story (record id or title), and optional Tamil name, role, arc, romance pair and played scenes. */
+export function castList(v: unknown): Cast[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  const out = (v as Record<string, unknown>[]).filter(c => c && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.story === 'string').slice(0, 100).map(c => ({
+    id: (c.id as string).slice(0, 60), name: (c.name as string).slice(0, 60), story: (c.story as string).slice(0, 200),
+    alt: str(c.alt, 60), role: str(c.role, 200), arc: str(c.arc, 1000), pair: str(c.pair, 60),
+    scenes: (Array.isArray(c.scenes) ? c.scenes as Record<string, unknown>[] : []).filter(x => x && typeof x.at === 'string').slice(0, 500).map(x => ({ at: (x.at as string).slice(0, 10), ...(str(x.note, 500) ? { note: str(x.note, 500) } : {}) })),
+  }))
+  return out.length ? out : undefined
 }
 
 /** A gym plan from a starter file: days with exercises, sets and reps. */

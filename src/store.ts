@@ -1,6 +1,6 @@
 // The one record of everything: kept per Google account in this browser, and mirrored to Drive by sync/driveSync.ts.
 import { useSyncExternalStore } from 'react'
-import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Chapter, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type SleepDay, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
+import { CONFIDANTS, type Cast, kindInfo, seed, STATS, type AgendaItem, type Chapter, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type SleepDay, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
 
 const KEY = (sub: string) => `life-quest-data-v1-${sub}`
 let sub = ''
@@ -275,9 +275,10 @@ export function removeChapter(id: string, chId: string) {
 }
 
 /** Bring in many records at once (Bookmory export, interview sheet, starter file). Your own reviews and chapter notes are kept. */
-export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: { id: string; mins?: number; time?: string; prio?: Routine['prio']; days?: number[]; target?: number }[] } = {}) {
+export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: { id: string; mins?: number; time?: string; prio?: Routine['prio']; days?: number[]; target?: number }[]; cast?: Cast[] } = {}) {
   let added = 0, updated = 0
   const todo = { added: 0, updated: 0, merged: 0, patched: 0 }
+  const cast = { added: 0, updated: 0 }
   change('record', `Imported from ${source}`, l => {
     l.records ??= []
     for (const inp of recs) {
@@ -299,6 +300,12 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     for (const o of extra.story ?? []) { const i = l.story.findIndex(x => x.id === o.id); if (i >= 0) l.story[i] = { ...l.story[i], ...o, done: l.story[i].done || o.done }; else { const b = l.story.findIndex(x => x.boss); b >= 0 && !o.boss ? l.story.splice(b, 0, o) : l.story.push(o) } }
     for (const a of extra.agenda ?? []) if (!l.agenda.some(x => x.date === a.date && x.title === a.title)) l.agenda.push({ ...a, id: a.id ?? uid() })
     if (extra.gym?.days.length) l.gym = { ...extra.gym, updatedAt: Date.now() }
+    for (const c of extra.cast ?? []) {
+      l.cast ??= []
+      const o = l.cast.find(x => x.id === c.id)
+      if (o) { Object.assign(o, { ...c, scenes: [...o.scenes, ...c.scenes.filter(sc => !o.scenes.some(x => x.at === sc.at && x.note === sc.note))], updatedAt: Date.now() }); cast.updated++ }
+      else { l.cast.push({ ...c, updatedAt: Date.now() }); cast.added++ }
+    }
     l.routines ??= []
     for (const p of extra.patches ?? []) {
       const o = l.routines.find(x => x.id === p.id)
@@ -321,9 +328,45 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     }
   })
   const last = life.log[life.log.length - 1]
-  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '') + (extra.routines?.length || extra.patches?.length ? `, to-dos: ${todo.added} added, ${todo.updated + todo.patched} updated${todo.merged ? `, ${todo.merged} merged in` : ''}` : '')
+  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '') + (extra.routines?.length || extra.patches?.length ? `, to-dos: ${todo.added} added, ${todo.updated + todo.patched} updated${todo.merged ? `, ${todo.merged} merged in` : ''}` : '') + (extra.cast?.length ? `, story cast: ${cast.added} added, ${cast.updated} updated` : '')
   persist(); emit()
-  return { added, updated, todo }
+  return { added, updated, todo, cast }
+}
+
+/** The story a cast member belongs to, by record id or title. */
+export const castStory = (l: Life, c: Cast) => (l.records ?? []).find(r => r.kind === 'writing' && (r.id === c.story || r.title === c.story))
+/** A character's rank 1 to 10: one step for every two points, a point being a played scene or a chapter they appear in. */
+export function castRank(l: Life, c: Cast) {
+  const keys = [c.name, c.alt].filter((x): x is string => !!x && x.length > 1).map(x => x.toLowerCase())
+  const chapters = (castStory(l, c)?.chapters ?? []).filter(ch => keys.some(k => `${ch.title}\n${ch.text ?? ''}`.toLowerCase().includes(k))).length
+  const pts = chapters + c.scenes.length
+  return { chapters, scenes: c.scenes.length, pts, rank: Math.min(10, 1 + Math.floor(pts / 2)), next: pts % 2 ? 1 : 2 }
+}
+/** Log a scene you played with a character; it counts toward their rank. */
+export function playScene(id: string, note = '') {
+  const c = life.cast?.find(x => x.id === id)
+  if (!c) return
+  const r0 = castRank(life, c).rank
+  const r1 = castRank(life, { ...c, scenes: [...c.scenes, { at: today() }] }).rank
+  change('confidant', `${c.name}: played a scene${note.trim() ? `: ${note.trim().slice(0, 200)}` : ''}${r1 > r0 ? ` · rank ${r0} → ${r1}` : ''}`, l => {
+    const t = l.cast!.find(x => x.id === id)!
+    t.scenes.push({ at: today(), ...(note.trim() ? { note: note.trim().slice(0, 500) } : {}) }); t.updatedAt = Date.now()
+  }, { confidant: 'write' })
+}
+/** Add or change a character (name, story, role, arc and who their romance arc is with, inside the story). */
+export function saveCast(c: Omit<Cast, 'scenes' | 'id'> & { id?: string }) {
+  const id = c.id ?? uid()
+  const old = life.cast?.find(x => x.id === id)
+  change('confidant', old ? `Story cast: ${c.name} updated` : `Story cast: ${c.name} added`, l => {
+    l.cast ??= []
+    const t = l.cast.find(x => x.id === id)
+    if (t) Object.assign(t, c, { id, scenes: t.scenes, updatedAt: Date.now() }); else l.cast.push({ ...c, id, scenes: [], updatedAt: Date.now() })
+  }, { confidant: 'write' })
+}
+export function removeCast(id: string) {
+  const c = life.cast?.find(x => x.id === id)
+  if (!c) return
+  change('confidant', `Story cast: ${c.name} removed`, l => { l.cast = l.cast!.filter(x => x.id !== id); for (const x of l.cast) if (x.pair === id) x.pair = undefined }, { confidant: 'write' })
 }
 
 /** Add or replace chapters of a story with their full text (from files or the editor). */

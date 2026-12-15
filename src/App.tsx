@@ -1,3 +1,4 @@
+import { Cast } from './Cast'
 import { MyWriting } from './MyWriting'
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
@@ -123,6 +124,7 @@ const VIEWS = [
   ['overview', 'Dashboard', 'Every area of life in one view.'],
   ['trackers', 'Trackers', 'Books, writing, movies and anime, games, interviews and more.'],
   ['writing', 'My writing', 'Novel writing chapter by chapter, and your short stories collection.'],
+  ['cast', 'Story cast', 'Characters from your own stories, ranked by the scenes you play and the chapters you write.'],
   ['gym', 'Gym', 'Your split, what is next, and today\'s session log.'],
   ['stats', 'Stats', 'Knowledge, Guts, Proficiency, Kindness and Charm.'],
   ['journal', 'Journal', 'The daily journal and what it added.'],
@@ -195,6 +197,7 @@ function Dashboard() {
         {view === 'overview' && <Overview go={goKind} />}
         {view === 'trackers' && <Records kind={kind} setKind={setKind} />}
         {view === 'writing' && <MyWriting />}
+        {view === 'cast' && <Cast />}
         {view === 'gym' && <Gym />}
         {view === 'stats' && <Stats />}
         {view === 'journal' && <Journal />}
@@ -227,6 +230,7 @@ function Home({ now }: { now: Date }) {
     overview: `${(life.records ?? []).length} records across ${KINDS.length} trackers`,
     trackers: `${(life.records ?? []).length} records`,
     writing: (() => { const w = (life.records ?? []).filter(r => r.kind === 'writing'); const sh = w.filter(r => r.short).length; return w.length ? `${w.length - sh} novels and long stories · ${sh} short stories` : 'No stories yet' })(),
+    cast: life.cast?.length ? `${life.cast.length} characters · ${life.cast.reduce((a, c) => a + c.scenes.length, 0)} scenes played` : 'No characters yet',
     gym: life.gym ? `${life.gym.days.length}-day split` : 'No plan yet',
     stats: STATS.map(s => `${s.name.slice(0, 3)} ${life.stats[s.id].rank}`).join(' · '),
     journal: life.journal?.fileId ? 'Linked to Drive' : 'Not linked yet',
@@ -343,6 +347,7 @@ function Stats() {
 
 function Areas() {
   const life = useLife()
+  const todos = (id: string) => (life.routines ?? []).filter(r => r.conf === id && !(r.per === 'once' && r.done.length)).map(r => r.title)
   return (
     <section className="band" id="areas">
       <div className="wrap">
@@ -352,7 +357,8 @@ function Areas() {
           {[...CONFIDANTS].sort((a, b) => (life.conf[b.id] ?? 1) - (life.conf[a.id] ?? 1) || a.name.localeCompare(b.name)).map(c => { const r = life.conf[c.id] ?? 1; return (
             <div className="cf rise" key={c.id}>
               <div className={`n ${r >= 10 ? 'max' : ''}`}>{r >= 10 ? 'MAX' : r}</div>
-              <div><b>{c.name}</b><span className="ar">{c.arcana} · rank {r} of 10</span><div className="bar"><i style={{ width: `${r * 10}%` }} /></div></div>
+              <div><b>{c.name}</b><span className="ar">{c.arcana} · rank {r} of 10</span><div className="bar"><i style={{ width: `${r * 10}%` }} /></div>
+                {todos(c.id).length > 0 && <span className="small atd">To-dos: {todos(c.id).join(', ')}</span>}</div>
               <div className="ctl"><button aria-label={`Lower ${c.name}`} onClick={() => confRank(c.id, -1)}>−</button><button className="up" aria-label={`Raise ${c.name}`} onClick={() => confRank(c.id, 1)}>+</button></div>
             </div>) })}
         </div>
