@@ -17,7 +17,7 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [n, setN] = useState(30)
-  const all = useMemo(() => (life.records ?? []).filter(r => r.kind === kind), [life.records, kind])
+  const all = useMemo(() => (life.records ?? []).filter(r => r.kind === kind && !(kind === 'writing' && r.short)), [life.records, kind])
   const order = (r: Rec) => info.active.includes(r.status) ? 0 : info.done.includes(r.status) ? 1 : 2
   const rows = all
     .filter(r => (status === 'all' || r.status === status) && (!q || `${r.title} ${r.sub ?? ''} ${r.tags ?? ''}`.toLowerCase().includes(q.toLowerCase())))
@@ -31,9 +31,10 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
         <div className="tabs" role="tablist">
           {KINDS.map(k => (
             <button key={k.id} role="tab" aria-selected={k.id === kind} className={k.id === kind ? 'on' : ''} onClick={() => { setKind(k.id); setStatus('all'); setQ(''); setOpen(null); setN(30) }}>
-              {k.name} <span>{(life.records ?? []).filter(r => r.kind === k.id).length}</span>
+              {k.name} <span>{(life.records ?? []).filter(r => r.kind === k.id && !(k.id === 'writing' && r.short)).length}</span>
             </button>))}
         </div>
+        {kind === 'writing' && <p className="small">Short stories have their own section: <a href="#shorts">Short stories collection</a>.</p>}
         {kind === 'writing' && <Desk recs={all} onOpen={id => { setStatus('all'); setQ(''); setOpen(id); setN(Math.max(n, all.length)); setTimeout(() => document.getElementById(`rec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }} />}
         <div className="chips">
           <button className={status === 'all' ? 'on' : ''} onClick={() => setStatus('all')}>All {all.length}</button>
@@ -64,12 +65,12 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
   )
 }
 
-function Editor({ kind, rec, onDone }: { kind: RecKind; rec?: Rec; onDone: () => void }) {
+export function Editor({ kind, rec, onDone, short }: { kind: RecKind; rec?: Rec; onDone: () => void; short?: boolean }) {
   const info = kindInfo(kind)
   const [f, setF] = useState({
     title: rec?.title ?? '', sub: rec?.sub ?? '', status: rec?.status ?? info.statuses[kind === 'interview' ? 1 : 0], date: rec?.date ?? '', start: rec?.start ?? '',
     rating: rec?.rating?.toString() ?? '', progress: rec?.progress?.toString() ?? '', total: rec?.total?.toString() ?? '', review: rec?.review ?? '', notes: rec?.notes ?? '', tags: rec?.tags ?? '',
-    target: rec?.target?.toString() ?? '', due: rec?.due ?? '', short: rec?.short ? 'yes' : '', cname: rec?.contest?.name ?? '', cdead: rec?.contest?.deadline ?? '', csent: rec?.contest?.sent ?? '', cto: rec?.contest?.to ?? '', cres: rec?.contest?.result ?? '',
+    target: rec?.target?.toString() ?? '', due: rec?.due ?? '', short: rec?.short ?? short ? 'yes' : '', cname: rec?.contest?.name ?? '', cdead: rec?.contest?.deadline ?? '', csent: rec?.contest?.sent ?? '', cto: rec?.contest?.to ?? '', cres: rec?.contest?.result ?? '',
   })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const id = rec?.id ?? 'new'

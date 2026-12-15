@@ -1,11 +1,11 @@
-// My writing: the desk (what's pending per story, the short stories shelf), the to-improve list and scene roleplay.
+// My writing: the desk (what's pending per story), the to-improve list and scene roleplay.
 import { useState, type FormEvent } from 'react'
 import { words, type Chapter, type Rec } from './data'
 import { addPlay, editFix, today } from './store'
 
 const SESSIONS = 3 // writing sessions a week
-const total = (r: Rec) => (r.chapters ?? []).reduce((a, c) => a + words(c.text), 0) || r.wc || 0
-const fmt = (d?: string) => d ? new Date(d + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+export const total = (r: Rec) => (r.chapters ?? []).reduce((a, c) => a + words(c.text), 0) || r.wc || 0
+export const fmt = (d?: string) => d ? new Date(d + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 
 /** What is left on a story: chapters done and left, words against the target, and the weekly pace to finish on time. */
 export function pending(r: Rec, now = today()) {
@@ -20,12 +20,11 @@ export function pending(r: Rec, now = today()) {
   return { planned, done, chLeft: planned - done, words: w, left, perWeek, perSession: perWeek ? Math.ceil(perWeek / SESSIONS / 10) * 10 : 0, late: !!r.due && days < 0 && left > 0, fixes: (r.fixes ?? []).filter(f => !f.done).length }
 }
 
-/** The desk above the list: one card per long story with what's pending, and the short stories shelf. */
+/** The desk above the list: one card per long story with what's pending. */
 export function Desk({ recs, onOpen }: { recs: Rec[]; onOpen: (id: string) => void }) {
   if (!recs.length) return null
   const order = (r: Rec) => ['drafting', 'revising', 'idea', 'submitted', 'published', 'parked'].indexOf(r.status)
   const long = recs.filter(r => !r.short).sort((a, b) => order(a) - order(b) || total(b) - total(a))
-  const short = recs.filter(r => r.short).sort((a, b) => (b.contest?.sent ?? b.contest?.deadline ?? '').localeCompare(a.contest?.sent ?? a.contest?.deadline ?? ''))
   return (
     <div className="desk">
       {long.length > 0 && <>
@@ -43,20 +42,6 @@ export function Desk({ recs, onOpen }: { recs: Rec[]; onOpen: (id: string) => vo
                 : p.late ? `${p.left.toLocaleString()} words to go; the finish date ${fmt(r.due)} has passed.`
                 : `${p.perWeek.toLocaleString()} words a week to finish by ${fmt(r.due)}, about ${p.perSession.toLocaleString()} a session at ${SESSIONS} a week.`}</span>
               {p.fixes > 0 && <span className="scf">{p.fixes} to improve</span>}
-            </button>) })}
-        </div>
-      </>}
-      {short.length > 0 && <>
-        <h3>Short stories</h3>
-        <div className="shelf">
-          {short.map((r, i) => { const c = r.contest; const p = pending(r); return (
-            <button key={r.id} className="sc ss tilt" style={{ '--i': i } as React.CSSProperties} onClick={() => onOpen(r.id)}>
-              <span className="sct"><b>{r.title}</b><span className={`st ${r.status === 'submitted' || r.status === 'published' ? 'd' : 'a'}`}>{r.status}</span></span>
-              <span className="scl">{c?.name ?? 'No contest yet'}</span>
-              {c?.deadline && <span className="scl">Deadline <b>{fmt(c.deadline)}</b></span>}
-              {c?.sent ? <span className="scl">Sent <b>{fmt(c.sent)}</b>{c.to ? ` to ${c.to}` : ''}</span> : c ? <span className="scl">Not sent yet</span> : null}
-              <span className="scl">Result <b>{c?.result || (c?.sent ? 'awaiting result' : 'not entered')}</b></span>
-              <span className="scl">{p.words.toLocaleString()} words{p.fixes ? ` · ${p.fixes} to improve` : ''}</span>
             </button>) })}
         </div>
       </>}

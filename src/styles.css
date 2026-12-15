@@ -271,3 +271,10 @@ nav.scroll{scrollbar-width:none}nav.scroll::-webkit-scrollbar{display:none}
 .fixes .tag{display:inline-block;font-size:12px;font-weight:800;color:var(--yel);margin-right:8px}
 @media(prefers-reduced-motion:reduce){.sc{animation:none}}
 .cdone,.fixes li input{min-height:0;padding:0}
+/* Short stories collection */
+.sc.add{place-content:center;text-align:center;border-left-style:dashed}.sc.on{background:#26262d;box-shadow:inset 0 -4px 0 var(--yel)}
+.sopen{margin-top:20px;padding:18px clamp(14px,3vw,28px);background:var(--pan);border-top:6px solid var(--yel);scroll-margin-top:80px;animation:rise .5s cubic-bezier(.2,.8,.2,1)}
+.sopen h3{font-size:32px;margin:0 0 10px}.sopen h4{margin:18px 0 0;font-size:20px}
+.meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:0 0 12px}.meta dt{font-weight:800;color:var(--yel)}.meta dd{margin:0}
+.prose.full{max-height:none}
+@media(prefers-reduced-motion:reduce){.sopen{animation:none}}

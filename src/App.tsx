@@ -1,3 +1,4 @@
+import { Shorts } from './Shorts'
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
 import { CONFIDANTS, KINDS, STATS, type Entry, type RecKind, type StatId } from './data'
@@ -121,6 +122,7 @@ const VIEWS = [
   ['todo', 'To-do', 'Daily, weekly and one-time goals, plus wake-up and bedtime.'],
   ['overview', 'Dashboard', 'Every area of life in one view.'],
   ['trackers', 'Trackers', 'Books, writing, movies and anime, games, interviews and more.'],
+  ['shorts', 'Short stories', 'Your short stories collection: contests, results and the full text.'],
   ['gym', 'Gym', 'Your split, what is next, and today\'s session log.'],
   ['stats', 'Stats', 'Knowledge, Guts, Proficiency, Kindness and Charm.'],
   ['journal', 'Journal', 'The daily journal and what it added.'],
@@ -192,6 +194,7 @@ function Dashboard() {
         {view === 'todo' && <Todo />}
         {view === 'overview' && <Overview go={goKind} />}
         {view === 'trackers' && <Records kind={kind} setKind={setKind} />}
+        {view === 'shorts' && <Shorts />}
         {view === 'gym' && <Gym />}
         {view === 'stats' && <Stats />}
         {view === 'journal' && <Journal />}
@@ -223,6 +226,7 @@ function Home({ now }: { now: Date }) {
     todo: rts.length ? `${dailyLeft} daily left today · ${onceLeft} one-time` : 'Import your starter file',
     overview: `${(life.records ?? []).length} records across ${KINDS.length} trackers`,
     trackers: `${(life.records ?? []).length} records`,
+    shorts: (() => { const sh = (life.records ?? []).filter(r => r.kind === 'writing' && r.short); return sh.length ? `${sh.length} stories · ${sh.filter(r => r.contest?.sent && !r.contest.result).length} awaiting result` : 'No short stories yet' })(),
     gym: life.gym ? `${life.gym.days.length}-day split` : 'No plan yet',
     stats: STATS.map(s => `${s.name.slice(0, 3)} ${life.stats[s.id].rank}`).join(' · '),
     journal: life.journal?.fileId ? 'Linked to Drive' : 'Not linked yet',
