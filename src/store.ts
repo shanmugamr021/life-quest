@@ -283,12 +283,12 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
         for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters')) (old as unknown as Record<string, unknown>)[k] = v
         if (inp.kind === 'writing' && inp.chapters?.length) {
           old.chapters ??= []
-          for (const c of inp.chapters) { const m = old.chapters.find(x => x.title === c.title); if (m) Object.assign(m, { text: c.text ?? m.text, status: c.status ?? m.status }); else old.chapters.push({ ...c, id: c.id ?? uid(), at: c.at ?? today() }) }
+          for (const c of inp.chapters) { const m = old.chapters.find(x => x.title === c.title); if (m) Object.assign(m, { text: c.text ?? m.text, status: c.status ?? m.status }); else old.chapters.push({ ...c, id: c.id ?? uid(), at: c.at || today() }) }
           old.progress = old.chapters.length
         }
         old.updatedAt = Date.now(); updated++
       } else {
-        const chapters = (inp.chapters ?? []).map(c => ({ ...c, id: c.id ?? uid(), at: c.at ?? today() }))
+        const chapters = (inp.chapters ?? []).map(c => ({ ...c, id: c.id ?? uid(), at: c.at || today() }))
         l.records.push({ status: kindInfo(inp.kind).statuses[0], ...inp, chapters, ...(inp.kind === 'writing' && chapters.length ? { progress: chapters.length } : {}), id: inp.id ?? uid(), updatedAt: Date.now() } as Rec); added++
       }
     }

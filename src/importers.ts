@@ -163,3 +163,21 @@ export function routines(list: unknown): Routine[] {
     done: Array.isArray(r.done) ? r.done.filter(d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)) : [], updatedAt: 0,
   }))
 }
+
+/** A story library JSON ({ stories: [{ title, slug, status, status_note, chapters: [{ number, title, text }] }] }), as the
+ *  story-writing channel packs it. Every chapter's text comes in exactly as written. */
+interface LibStory { title?: string; slug?: string; status?: string; status_note?: string; chapters?: { number?: number; title?: string; text?: string }[] }
+export const looksLikeLibrary = (j: unknown): j is { stories: LibStory[] } => !!j && typeof j === 'object' && Array.isArray((j as { stories?: unknown }).stories)
+export function fromLibrary(j: { stories: LibStory[] }): In[] {
+  return j.stories.filter(x => x && typeof x.title === 'string').slice(0, 200).map(x => {
+    const slug = (x.slug || x.title!).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+    const st = (x.status ?? '').toLowerCase()
+    const status = /published/.test(st) ? 'published' : /submitted|sent to|entered/.test(st) ? 'submitted' : /parked|on hold/.test(st) ? 'parked' : /finished|complete|ready|final/.test(st) ? 'revising' : /idea|only plans|not started/.test(st) ? 'idea' : 'drafting'
+    const chs = (x.chapters ?? []).filter(c => c && typeof c.text === 'string').sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
+    return {
+      id: 'wr-' + slug, kind: 'writing' as const, title: x.title!, status,
+      notes: [x.status, x.status_note].filter(Boolean).join('\n\n') || undefined,
+      chapters: chs.map((c, i) => ({ id: `wr-${slug}-${c.number ?? i + 1}`, title: c.title || `Chapter ${c.number ?? i + 1}`, text: c.text, at: '' })),
+    }
+  })
+}

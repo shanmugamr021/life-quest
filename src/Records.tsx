@@ -1,7 +1,7 @@
 // The trackers: books (with chapter notes and reviews), watched, games, interviews, events, projects and certifications.
 import { useMemo, useState, type FormEvent } from 'react'
 import { KINDS, kindInfo, words, type Chapter, type Rec, type RecKind } from './data'
-import { fromBookmory, fromInterviews, fromList, fromNetflix, fromStarter, looksLikeBookmory, looksLikeInterviews, looksLikeList, looksLikeNetflix } from './importers'
+import { fromBookmory, fromInterviews, fromLibrary, fromList, looksLikeLibrary, fromNetflix, fromStarter, looksLikeBookmory, looksLikeInterviews, looksLikeList, looksLikeNetflix } from './importers'
 import { addChapter, importRecords, putChapters, removeChapter, removeRecord, saveRecord, today, useLife } from './store'
 
 const stars = (n?: number) => n === undefined ? '' : '★'.repeat(Math.floor(n)) + (n % 1 >= 0.5 ? '½' : '')
@@ -147,7 +147,12 @@ function Importer() {
     setMsg('Reading…')
     try {
       const text = await file.text()
-      if (/\.json$/i.test(file.name) || text.trim().startsWith('{')) {
+      const lib = text.trim().startsWith('{') ? (() => { try { const j = JSON.parse(text); return looksLikeLibrary(j) ? j : null } catch { return null } })() : null
+      if (lib) {
+        const recs = fromLibrary(lib)
+        const r = importRecords(recs, 'story library')
+        setMsg(`My writing: ${recs.length} stories, ${recs.reduce((a, x) => a + (x.chapters?.length ?? 0), 0)} chapters with their full text. ${r.added} added, ${r.updated} updated.`)
+      } else if (/\.json$/i.test(file.name) || text.trim().startsWith('{')) {
         const s = fromStarter(text)
         const r = importRecords(s.records ?? [], file.name, { story: s.story, agenda: s.agenda, gym: s.gym, routines: s.routines })
         setMsg(`Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}${s.gym ? `, your ${s.gym.days.length}-day gym plan` : ''}${s.routines?.length ? ` and ${s.routines.length} to-do items` : ''}.`)
