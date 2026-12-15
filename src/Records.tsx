@@ -164,7 +164,7 @@ function Importer() {
   return (
     <div className="imp">
       <h3>Import</h3>
-      <p className="small">Pick a Bookmory CSV export, your interview sheet downloaded as CSV, or a Life Quest starter file. Importing again updates what's there and keeps your reviews and notes.</p>
+      <p className="small">Books come from Bookmory: export a fresh CSV there (it saves to your Drive), then pick it here. Each import updates status, dates and ratings, adds new books, and keeps your reviews and chapter notes. This also takes your interview sheet saved as CSV, or a Life Quest starter file.</p>
       <label className="b g filebtn">Choose a file<input type="file" accept=".csv,.json,text/csv,application/json" onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
       <p className="small" role="status">{msg}</p>
     </div>

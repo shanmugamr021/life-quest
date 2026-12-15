@@ -192,6 +192,13 @@ const findConf = (area?: string) => {
 }
 const isDone = (k: RecKind, st: string) => kindInfo(k).done.includes(st)
 const recKey = (r: { kind: RecKind; title: string; date?: string }) => `${r.kind}|${r.title.trim().toLowerCase()}${r.kind === 'interview' || r.kind === 'event' ? '|' + (r.date ?? '') : ''}`
+/** Match by id first; else by kind and title (and author for books, when both sides have one). */
+function findRec(list: Rec[], inp: Partial<Rec> & { kind: RecKind; title: string }) {
+  if (inp.id) { const byId = list.find(r => r.id === inp.id); if (byId) return byId }
+  const key = recKey(inp)
+  const sub = inp.sub?.trim().toLowerCase()
+  return list.find(r => recKey(r) === key && (r.kind !== 'book' || !sub || !r.sub || r.sub.trim().toLowerCase() === sub))
+}
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Add or update one record inside a draft life. A record that becomes done earns +1 to its stat. */
@@ -199,8 +206,7 @@ function upsertInto(l: Life, inp: Partial<Rec> & { kind: RecKind; title: string;
   if (!inp.kind || !inp.title || !(['book', 'watch', 'game', 'interview', 'event', 'project', 'cert'] as string[]).includes(inp.kind)) return
   const info = kindInfo(inp.kind)
   l.records ??= []
-  const key = recKey(inp)
-  const old = l.records.find(r => (inp.id && r.id === inp.id) || recKey(r) === key)
+  const old = findRec(l.records, inp)
   const clean: Partial<Rec> = {}
   for (const f of ['sub', 'status', 'date', 'start', 'review', 'notes', 'tags'] as const) if (typeof inp[f] === 'string') clean[f] = (inp[f] as string).slice(0, f === 'review' || f === 'notes' ? 4000 : 200)
   for (const f of ['rating', 'progress', 'total'] as const) if (typeof inp[f] === 'number' && isFinite(inp[f] as number)) clean[f] = inp[f] as number
@@ -267,8 +273,7 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
   change('record', `Imported from ${source}`, l => {
     l.records ??= []
     for (const inp of recs) {
-      const key = recKey(inp)
-      const old = l.records.find(r => (inp.id && r.id === inp.id) || recKey(r) === key)
+      const old = findRec(l.records, inp)
       if (old) {
         for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters')) (old as unknown as Record<string, unknown>)[k] = v
         old.updatedAt = Date.now(); updated++

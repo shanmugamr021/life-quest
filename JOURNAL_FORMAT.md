@@ -38,3 +38,10 @@ One JSON file named `Life Quest journal` in Google Drive. Claude rewrites it onc
   - `kind`: `book`, `watch`, `game`, `interview`, `event`, `project` or `cert`.
   - `status` must be one the app knows for that kind (see `KINDS` in `src/data.ts`). A record that becomes done (finished, watched, attended, earned, shipped) adds +1 to its stat.
   - Optional: `sub`, `date`, `start`, `rating` (0 to 5), `review`, `notes`, `progress`, `total`, `tags`, and `chapter` (one chapter or episode note to append).
+
+## Books from Bookmory
+
+Bookmory stays the source for books. It has no API, so new data arrives when you export a CSV from it to Drive (file name `Bookmory_<number>.csv`).
+
+- **In the app:** Trackers → Import, pick the newest export. Books match by title and author; no duplicates, and your reviews and chapter notes stay.
+- **In the nightly journal:** the job reads the newest Bookmory export and adds a `records` entry only for books whose status, dates or rating changed since the last export (`kind: "book"`, `title`, `sub` = author, `status`, `start`, `date`, `rating`, `total`).
