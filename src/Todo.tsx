@@ -2,7 +2,7 @@
 // Tick a day when you do it; meeting the target earns its stat +1.
 import { useState } from 'react'
 import { Ring, SectionHead } from './ui'
-import { CONF_STAT, CONFIDANTS, STATS, timeOfDay, type Per, type Prio, type Routine, type StatId } from './data'
+import { CONF_STAT, CONFIDANTS, STATS, timeOfDay, timeSpan, type Per, type Prio, type Routine, type StatId } from './data'
 import { bedDate, logSleep, nextDay, period, postponeRoutine, removeRoutine, routineCount, routineDays, saveRoutine, skipRoutine, sleptMinutes, tickRoutine, today, useLife } from './store'
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -57,7 +57,7 @@ export function Todo() {
               <button className={`tk ${did ? 'on' : ''}`} aria-pressed={did} aria-label={`${r.title} done today`} onClick={() => tickRoutine(r.id, t, !did)}>{did ? '✓' : ''}</button>
               <div className="tx">
                 <b>{r.title} <Pri p={r.prio} /></b>
-                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time ? ` · ${r.time}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ` · ${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : ''}{skip ? (r.auto === 'workout' ? ' · skipped today, this workout moves to tomorrow' : ' · skipped today') : behind ? ' · behind' : ''}</span>
+                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time || r.mins ? ` · ${timeSpan(r.time, r.mins)}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ` · ${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : ''}{skip ? (r.auto === 'workout' ? ' · skipped today, this workout moves to tomorrow' : ' · skipped today') : behind ? ' · behind' : ''}</span>
                 <div className="wk">{days.map((d, i) => <button key={d} disabled={d > t} className={done.has(d) ? 'on' : ''} aria-pressed={done.has(d)} aria-label={`${r.title} ${DN[i]} ${d}`} onClick={() => tickRoutine(r.id, d, !r.done.includes(d))}>{DN[i][0]}</button>)}</div>
               </div>
               <div className="acts">
@@ -74,7 +74,7 @@ export function Todo() {
                 <button className={`tk ${doneOn ? 'on' : ''}`} aria-pressed={!!doneOn} aria-label={`${r.title} done`} onClick={() => tickRoutine(r.id, doneOn ?? t, !doneOn)}>{doneOn ? '✓' : ''}</button>
                 <div className="tx">
                   <b>{r.title} <Pri p={r.prio} /></b>
-                  <span className="small">{doneOn ? `Done ${dueLabel(doneOn)}` : r.due ? `Due ${dueLabel(r.due)}` : 'No date'}{r.time ? ` · ${r.time}` : ''}{late ? ' · overdue' : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}</span>
+                  <span className="small">{doneOn ? `Done ${dueLabel(doneOn)}` : r.due ? `Due ${dueLabel(r.due)}` : 'No date'}{r.time || r.mins ? ` · ${timeSpan(r.time, r.mins)}` : ''}{late ? ' · overdue' : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}</span>
                 </div>
                 <div className="acts">
                   {!doneOn && r.due !== nextDay(t) && <button className="b g sm" aria-label={`Move ${r.title} to tomorrow`} onClick={() => postponeRoutine(r.id)}>Tomorrow</button>}
@@ -125,14 +125,16 @@ function RoutineForm({ r, close }: { r?: Routine; close: () => void }) {
   const [time, setTime] = useState(r?.time ?? '')
   const [due, setDue] = useState(r?.due ?? '')
   const [prio, setPrio] = useState<Prio | ''>(r?.prio ?? '')
+  const [mins, setMins] = useState(r?.mins?.toString() ?? '')
   return (
-    <form className="ed tdf" onSubmit={e => { e.preventDefault(); if (!title.trim()) return; saveRoutine({ id: r?.id, title: title.trim(), conf, stat, per, target: per === 'once' ? 1 : target, time: time.trim() || undefined, prio: prio || undefined, due: per === 'once' && due ? due : undefined, auto: r?.auto }); close() }}>
+    <form className="ed tdf" onSubmit={e => { e.preventDefault(); if (!title.trim()) return; saveRoutine({ id: r?.id, title: title.trim(), conf, stat, per, target: per === 'once' ? 1 : target, time: time.trim() || undefined, prio: prio || undefined, mins: +mins > 0 ? Math.round(+mins) : undefined, due: per === 'once' && due ? due : undefined, auto: r?.auto }); close() }}>
       <label>What <input value={title} onChange={e => setTitle(e.target.value)} required /></label>
       <div className="row">
         <label>Per <select value={per} onChange={e => setPer(e.target.value as Per)}><option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="once">one time</option></select></label>
         {per === 'once' ? <label>Due <input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
           : <label>How many <input type="number" min={1} max={31} value={target} onChange={e => setTarget(Math.max(1, +e.target.value || 1))} /></label>}
         <label>When <input value={time} onChange={e => setTime(e.target.value)} placeholder="optional, like 9 PM" /></label>
+        <label>How long (min) <input type="number" min={1} max={600} value={mins} onChange={e => setMins(e.target.value)} placeholder="optional" /></label>
         <label>Priority <select value={prio} onChange={e => setPrio(e.target.value as Prio | '')}><option value="">none</option><option value="high">high</option><option value="medium">medium</option><option value="low">low</option></select></label>
       </div>
       <div className="row">

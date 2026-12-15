@@ -172,8 +172,15 @@ export function importText(text: string, name: string): string {
     return `My writing: ${recs.length} stories, ${recs.reduce((a, x) => a + (x.chapters?.length ?? 0), 0)} chapters with their full text. ${r.added} added, ${r.updated} updated.`
   } else if (/\.json$/i.test(name) || text.trim().startsWith('{')) {
     const s = fromStarter(text)
-    const r = importRecords(s.records ?? [], name, { story: s.story, agenda: s.agenda, gym: s.gym, routines: s.routines })
-    return `Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}${s.gym ? `, your ${s.gym.days.length}-day gym plan` : ''}${s.routines?.length ? ` and ${s.routines.length} to-do items` : ''}.`
+    const r = importRecords(s.records ?? [], name, { story: s.story, agenda: s.agenda, gym: s.gym, routines: s.routines, patches: s.patches })
+    const parts = [
+      r.added || r.updated ? `${r.added} records added and ${r.updated} updated` : '',
+      s.routines?.length || s.patches?.length ? `${r.todo.added} to-dos added and ${r.todo.updated + r.todo.patched} updated${r.todo.merged ? ` (${r.todo.merged} old ones merged into them, ticks kept)` : ''}` : '',
+      s.story?.length ? `${s.story.length} main story objectives` : '',
+      s.agenda?.length ? `${s.agenda.length} calendar items` : '',
+      s.gym ? `your ${s.gym.days.length}-day gym plan` : '',
+    ].filter(Boolean)
+    return parts.length ? `Done: ${parts.join(', ')}.` : 'Nothing new in this file: everything in it was already here.'
   } else if (looksLikeBookmory(text)) {
     const recs = fromBookmory(text)
     const r = importRecords(recs, 'Bookmory export')

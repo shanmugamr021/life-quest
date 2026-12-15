@@ -73,7 +73,7 @@ export interface GymPlan { days: GymDay[]; time?: string; start?: string; update
 /** How often a to-do repeats; 'once' is a one-time to-do with an optional due date. */
 export type Per = 'day' | 'week' | 'month' | 'once'
 export type Prio = 'high' | 'medium' | 'low'
-export interface Routine { id: string; title: string; conf: string; stat: StatId; per: Per; target: number; time?: string; prio?: Prio; due?: string; auto?: RecKind; done: string[]; skipped?: string[]; updatedAt: number }
+export interface Routine { id: string; title: string; conf: string; stat: StatId; per: Per; target: number; time?: string; prio?: Prio; mins?: number; due?: string; auto?: RecKind; done: string[]; skipped?: string[]; updatedAt: number }
 /** Minutes after midnight for a time typed as "7:30 AM", "9 PM" or "21:30"; null when there is no time. */
 export function timeOfDay(t?: string): number | null {
   const m = t?.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*([ap])?\.?\s*m?\.?$/i)
@@ -83,6 +83,13 @@ export function timeOfDay(t?: string): number | null {
   if (ap === 'p' && h < 12) h += 12
   if (ap === 'a' && h === 12) h = 0
   return h * 60 + min
+}
+/** "8:30 AM – 8:45 AM · 15 min" for a to-do with a start time and a length. */
+export function timeSpan(time?: string, mins?: number): string {
+  const s = timeOfDay(time)
+  if (s === null) return time ?? (mins ? `${mins} min` : '')
+  const f = (m: number) => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return `${h % 12 || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}` }
+  return mins ? `${f(s)} – ${f(s + mins)} · ${mins} min` : f(s)
 }
 /** Which stat a channel's to-do feeds, unless you pick another. */
 export const CONF_STAT: Record<string, StatId> = { job: 'proficiency', work: 'proficiency', prep: 'proficiency', money: 'proficiency', scaler: 'knowledge', lit: 'knowledge', gym: 'guts', run: 'guts', game: 'guts', write: 'charm', contest: 'charm', social: 'charm', bed: 'kindness', self: 'kindness', anime: 'kindness' }

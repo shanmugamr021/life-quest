@@ -86,7 +86,9 @@ export function fromInterviews(text: string): In[] {
   }).filter(Boolean) as In[]
 }
 
-export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: Routine[] }
+export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: TodoPatch[] }
+/** A change to a to-do you already have, by its id: only the fields given change (title, ticks and the rest stay yours). */
+export interface TodoPatch { id: string; mins?: number; time?: string; prio?: Routine['prio'] }
 export function fromStarter(text: string): Starter {
   const j = JSON.parse(text) as Starter
   if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda) && !Array.isArray(j.gym?.days) && !Array.isArray(j.routines))) throw new Error('This JSON has no records, story, agenda, gym plan or to-do list.')
@@ -96,6 +98,12 @@ export function fromStarter(text: string): Starter {
     agenda: (j.agenda ?? []).filter(a => a && typeof a.date === 'string' && typeof a.title === 'string').map(a => ({ date: a.date, time: String(a.time ?? 'Any time'), title: a.title, key: Boolean(a.key) })),
     gym: gymPlan(j.gym),
     routines: routines(j.routines),
+    patches: (Array.isArray(j.routines) ? j.routines as unknown as Record<string, unknown>[] : []).filter(r => r && typeof r.id === 'string' && typeof r.title !== 'string').slice(0, 100).map(r => ({
+      id: r.id as string,
+      mins: Number(r.mins) > 0 && Number(r.mins) <= 600 ? Math.round(Number(r.mins)) : undefined,
+      time: typeof r.time === 'string' ? r.time.slice(0, 20) : undefined,
+      prio: r.prio === 'high' || r.prio === 'medium' || r.prio === 'low' ? r.prio : undefined,
+    })),
   }
 }
 
@@ -152,7 +160,7 @@ export function fromList(text: string): In[] {
 }
 
 /** To-do items from a starter file. Unknown channels or stats are dropped or defaulted. */
-export function routines(list: unknown): Routine[] {
+export function routines(list: unknown): (Routine & { replaces?: string[] })[] {
   if (!Array.isArray(list)) return []
   const pers: Per[] = ['day', 'week', 'month', 'once']
   return (list as Partial<Routine>[]).filter(r => r && typeof r.title === 'string' && CONFIDANTS.some(c => c.id === r.conf)).slice(0, 40).map((r, i) => ({
@@ -160,7 +168,7 @@ export function routines(list: unknown): Routine[] {
     stat: STATS.some(x => x.id === r.stat) ? r.stat! : CONF_STAT[r.conf!] ?? 'charm',
     per: pers.includes(r.per as Per) ? r.per as Per : 'week', target: r.per === 'once' ? 1 : Math.min(31, Math.max(1, Math.round(Number(r.target) || 1))),
     due: r.per === 'once' && typeof r.due === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.due) ? r.due : undefined,
-    time: typeof r.time === 'string' ? r.time.slice(0, 20) : undefined, prio: r.prio === 'high' || r.prio === 'medium' || r.prio === 'low' ? r.prio : undefined, auto: r.auto === 'workout' || r.auto === 'event' ? r.auto : undefined,
+    time: typeof r.time === 'string' ? r.time.slice(0, 20) : undefined, prio: r.prio === 'high' || r.prio === 'medium' || r.prio === 'low' ? r.prio : undefined, mins: Number(r.mins) > 0 && Number(r.mins) <= 600 ? Math.round(Number(r.mins)) : undefined, replaces: Array.isArray((r as { replaces?: unknown }).replaces) ? ((r as { replaces: unknown[] }).replaces).filter((x): x is string => typeof x === 'string').slice(0, 10) : undefined, auto: r.auto === 'workout' || r.auto === 'event' ? r.auto : undefined,
     done: Array.isArray(r.done) ? r.done.filter(d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)) : [], updatedAt: 0,
   }))
 }

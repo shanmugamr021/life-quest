@@ -275,8 +275,9 @@ export function removeChapter(id: string, chId: string) {
 }
 
 /** Bring in many records at once (Bookmory export, interview sheet, starter file). Your own reviews and chapter notes are kept. */
-export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: Routine[] } = {}) {
+export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: { id: string; mins?: number; time?: string; prio?: Routine['prio'] }[] } = {}) {
   let added = 0, updated = 0
+  const todo = { added: 0, updated: 0, merged: 0, patched: 0 }
   change('record', `Imported from ${source}`, l => {
     l.records ??= []
     for (const inp of recs) {
@@ -299,12 +300,28 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     for (const a of extra.agenda ?? []) if (!l.agenda.some(x => x.date === a.date && x.title === a.title)) l.agenda.push({ ...a, id: a.id ?? uid() })
     if (extra.gym?.days.length) l.gym = { ...extra.gym, updatedAt: Date.now() }
     l.routines ??= []
-    for (const r of extra.routines ?? []) { const o = l.routines.find(x => x.id === r.id); if (o) Object.assign(o, { ...r, done: [...new Set([...o.done, ...r.done])], updatedAt: Date.now() }); else l.routines.push({ ...r, updatedAt: Date.now() }) }
+    for (const p of extra.patches ?? []) {
+      const o = l.routines.find(x => x.id === p.id)
+      if (!o) continue
+      if (p.mins !== undefined) o.mins = p.mins
+      if (p.time !== undefined) o.time = p.time
+      if (p.prio !== undefined) o.prio = p.prio
+      o.updatedAt = Date.now(); todo.patched++
+    }
+    for (const { replaces, ...r } of extra.routines ?? []) {
+      // a to-do that replaces others takes over their ticks, and the old ones go
+      const gone = (replaces ?? []).filter(id => id !== r.id).map(id => l.routines!.find(x => x.id === id)).filter((x): x is Routine => !!x)
+      const ticks = gone.flatMap(x => x.done), skips = gone.flatMap(x => x.skipped ?? [])
+      if (gone.length) { l.routines = l.routines!.filter(x => !gone.includes(x)); todo.merged += gone.length }
+      const o = l.routines!.find(x => x.id === r.id)
+      if (o) { Object.assign(o, { ...r, done: [...new Set([...o.done, ...r.done, ...ticks])].sort(), skipped: o.skipped || skips.length ? [...new Set([...(o.skipped ?? []), ...skips])] : undefined, updatedAt: Date.now() }); todo.updated++ }
+      else { l.routines!.push({ ...r, done: [...new Set([...r.done, ...ticks])].sort(), ...(skips.length ? { skipped: [...new Set(skips)] } : {}), updatedAt: Date.now() }); todo.added++ }
+    }
   })
   const last = life.log[life.log.length - 1]
-  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '') + (extra.routines?.length ? `, ${extra.routines.length} to-do items` : '')
+  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '') + (extra.routines?.length || extra.patches?.length ? `, to-dos: ${todo.added} added, ${todo.updated + todo.patched} updated${todo.merged ? `, ${todo.merged} merged in` : ''}` : '')
   persist(); emit()
-  return { added, updated }
+  return { added, updated, todo }
 }
 
 /** Add or replace chapters of a story with their full text (from files or the editor). */
