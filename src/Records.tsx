@@ -1,10 +1,11 @@
 // The trackers: books (with chapter notes and reviews), watched, games, interviews, events, projects and certifications.
 import { useMemo, useState, type FormEvent } from 'react'
-import { KINDS, kindInfo, type Rec, type RecKind } from './data'
+import { KINDS, kindInfo, words, type Chapter, type Rec, type RecKind } from './data'
 import { fromBookmory, fromInterviews, fromStarter, looksLikeBookmory, looksLikeInterviews } from './importers'
-import { addChapter, importRecords, removeChapter, removeRecord, saveRecord, today, useLife } from './store'
+import { addChapter, importRecords, putChapters, removeChapter, removeRecord, saveRecord, today, useLife } from './store'
 
 const stars = (n?: number) => n === undefined ? '' : '★'.repeat(Math.floor(n)) + (n % 1 >= 0.5 ? '½' : '')
+export const storyWords = (r: Rec) => (r.chapters ?? []).reduce((a, c) => a + words(c.text), 0)
 const numOrUndef = (s: string) => { const n = Number(s); return s.trim() === '' || !isFinite(n) ? undefined : n }
 
 export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind) => void }) {
@@ -46,7 +47,7 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
               <button className="rh" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>
                 <span className="tt"><b>{r.title}</b>{r.sub && <span className="small"> · {r.sub}</span>}</span>
                 <span className={`st ${info.done.includes(r.status) ? 'd' : info.active.includes(r.status) ? 'a' : ''}`}>{r.status}</span>
-                <span className="small">{[r.date ?? r.start, stars(r.rating), r.total && r.progress !== undefined && !info.done.includes(r.status) ? `${r.progress}/${r.total} ${info.unit ?? ''}` : '', r.chapters?.length ? `${r.chapters.length} notes` : ''].filter(Boolean).join(' · ')}</span>
+                <span className="small">{[r.date ?? r.start, stars(r.rating), r.total && r.progress !== undefined && !info.done.includes(r.status) ? `${r.progress}/${r.total} ${info.unit ?? ''}` : '', r.kind === 'writing' ? `${r.chapters?.length ?? 0} chapters · ${storyWords(r).toLocaleString()} words` : r.chapters?.length ? `${r.chapters.length} notes` : ''].filter(Boolean).join(' · ')}</span>
                 {r.total && r.progress !== undefined ? <span className="pb"><i style={{ width: `${Math.min(100, (r.progress / r.total) * 100)}%` }} /></span> : null}
               </button>
               {open === r.id && <Editor kind={kind} rec={r} onDone={() => setOpen(null)} />}
@@ -95,7 +96,7 @@ function Editor({ kind, rec, onDone }: { kind: RecKind; rec?: Rec; onDone: () =>
           </>}
           <div><label htmlFor={`tg-${id}`}>Tags</label><input id={`tg-${id}`} value={f.tags} onChange={set('tags')} placeholder="Comma separated" /></div>
         </div>
-        <label htmlFor={`rv-${id}`}>{kind === 'interview' ? 'How it went' : kind === 'project' ? 'Summary' : 'Review'}</label>
+        <label htmlFor={`rv-${id}`}>{kind === 'interview' ? 'How it went' : kind === 'project' || kind === 'writing' ? 'Summary' : 'Review'}</label>
         <textarea id={`rv-${id}`} rows={4} value={f.review} onChange={set('review')} />
         <label htmlFor={`n-${id}`}>Notes</label>
         <textarea id={`n-${id}`} rows={2} value={f.notes} onChange={set('notes')} />
@@ -106,7 +107,7 @@ function Editor({ kind, rec, onDone }: { kind: RecKind; rec?: Rec; onDone: () =>
           {!rec && info.done.includes(f.status) && <span className="small">Saving as {f.status} earns +1 point.</span>}
         </div>
       </form>
-      {rec && <Chapters rec={rec} />}
+      {rec && (rec.kind === 'writing' ? <Manuscript rec={rec} /> : <Chapters rec={rec} />)}
     </div>
   )
 }
@@ -167,6 +168,62 @@ function Importer() {
       <p className="small">Books come from Bookmory: export a fresh CSV there (it saves to your Drive), then pick it here. Each import updates status, dates and ratings, adds new books, and keeps your reviews and chapter notes. This also takes your interview sheet saved as CSV, or a Life Quest starter file.</p>
       <label className="b g filebtn">Choose a file<input type="file" accept=".csv,.json,text/csv,application/json" onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
       <p className="small" role="status">{msg}</p>
+    </div>
+  )
+}
+
+const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+const titleOf = (name: string, text: string) => text.match(/^#\s+(.+)$/m)?.[1].trim() ?? name.replace(/\.(md|txt)$/i, '').replace(/[-_]+/g, ' ')
+
+/** A story you are writing: every chapter in full, with words and status, readable and editable here. */
+function Manuscript({ rec }: { rec: Rec }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [edit, setEdit] = useState<Chapter | null>(null)
+  const [t, setT] = useState('')
+  const [text, setText] = useState('')
+  const [msg, setMsg] = useState('')
+  const chs = rec.chapters ?? []
+  const add = (e: FormEvent) => { e.preventDefault(); if (!t.trim() || !text.trim()) return; putChapters(rec.id, [{ title: t.trim(), text }]); setT(''); setText('') }
+  async function files(list: FileList | null) {
+    if (!list?.length) return
+    const got = await Promise.all([...list].sort((a, b) => natural(a.name, b.name)).map(async f => { const x = await f.text(); return { title: titleOf(f.name, x), text: x } }))
+    putChapters(rec.id, got)
+    setMsg(`Saved ${got.length} chapter${got.length > 1 ? 's' : ''}, ${got.reduce((a, c) => a + words(c.text), 0).toLocaleString()} words.`)
+  }
+  return (
+    <div className="chs ms">
+      <h3>Chapters</h3>
+      <p className="small">{chs.length} chapters · {storyWords(rec).toLocaleString()} words{rec.total ? ` · ${chs.length} of ${rec.total} planned` : ''}</p>
+      <ol>
+        {chs.map(c => (
+          <li key={c.id}>
+            <button className="lnk" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}><b>{c.title}</b></button>
+            <span className="small"> {words(c.text).toLocaleString()} words{c.status ? ` · ${c.status}` : ''}</span>
+            {open === c.id && (edit?.id === c.id ? (
+              <div className="lf">
+                <textarea aria-label={`Text of ${c.title}`} rows={18} value={edit.text ?? ''} onChange={e => setEdit({ ...edit, text: e.target.value })} />
+                <input aria-label="Chapter status" value={edit.status ?? ''} onChange={e => setEdit({ ...edit, status: e.target.value })} placeholder="Status, like needs polish" />
+                <div className="row"><button className="b" onClick={() => { putChapters(rec.id, [{ title: c.title, text: edit.text ?? '', status: edit.status }]); setEdit(null) }}>Save chapter</button><button className="b g" onClick={() => setEdit(null)}>Cancel</button></div>
+              </div>
+            ) : (
+              <div className="read">
+                <div className="row"><button className="b g sm" onClick={() => setEdit(c)}>Edit</button><button className="b g sm" onClick={() => { if (confirm(`Remove ${c.title}?`)) removeChapter(rec.id, c.id) }}>Remove</button></div>
+                <div className="prose">{c.text || c.note || 'No text yet.'}</div>
+              </div>
+            ))}
+          </li>))}
+      </ol>
+      <form className="lf" onSubmit={add}>
+        <label htmlFor={`mt-${rec.id}`}>New chapter title</label>
+        <input id={`mt-${rec.id}`} value={t} onChange={e => setT(e.target.value)} />
+        <label htmlFor={`mx-${rec.id}`}>Chapter text</label>
+        <textarea id={`mx-${rec.id}`} rows={8} value={text} onChange={e => setText(e.target.value)} />
+        <div className="row">
+          <button className="b" type="submit">Add chapter</button>
+          <label className="b g filebtn">Add chapter files<input type="file" multiple accept=".md,.txt,text/markdown,text/plain" onChange={e => { files(e.target.files); e.target.value = '' }} /></label>
+          <span className="small" role="status">{msg}</span>
+        </div>
+      </form>
     </div>
   )
 }

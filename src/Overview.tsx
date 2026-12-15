@@ -15,6 +15,7 @@ export function Overview({ go }: { go: (k: RecKind) => void }) {
   })
   const line = (t: (typeof tiles)[number]) => {
     switch (t.k.id) {
+      case 'writing': { const ch = recs.filter(r => r.kind === 'writing').reduce((a, r) => a + (r.chapters?.length ?? 0), 0); return `${t.active.length} in progress · ${ch} chapters · ${t.done} submitted` }
       case 'book': return `${t.done} finished · ${t.active.length} reading · ${t.total - t.done - t.active.length} to read`
       case 'interview': return `${t.done} attended · ${t.active.length} coming up`
       case 'project': return `${t.active.length} active · ${t.done} shipped`
@@ -37,10 +38,10 @@ export function Overview({ go }: { go: (k: RecKind) => void }) {
         <div className="tiles">
           {tiles.map(t => (
             <button key={t.k.id} className="tile" onClick={() => go(t.k.id)}>
-              <span className="big">{t.k.id === 'project' ? t.active.length : t.done}</span>
+              <span className="big">{t.k.id === 'project' || t.k.id === 'writing' ? t.active.length : t.done}</span>
               <b>{t.k.name}</b>
               <span className="small">{line(t)}</span>
-              {t.thisYear > 0 && t.k.id !== 'project' && <span className="yr">{t.thisYear} in {year}</span>}
+              {t.thisYear > 0 && t.k.id !== 'project' && t.k.id !== 'writing' && <span className="yr">{t.thisYear} in {year}</span>}
               {t.active.slice(0, 2).map(r => <span key={r.id} className="now">{r.title}</span>)}
             </button>))}
         </div>

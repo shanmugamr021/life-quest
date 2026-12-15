@@ -203,7 +203,7 @@ export const today = () => { const d = new Date(); return `${d.getFullYear()}-${
 
 /** Add or update one record inside a draft life. A record that becomes done earns +1 to its stat. */
 function upsertInto(l: Life, inp: Partial<Rec> & { kind: RecKind; title: string; chapter?: { title: string; note?: string } }, at: string, from: string) {
-  if (!inp.kind || !inp.title || !(['book', 'watch', 'game', 'interview', 'event', 'project', 'cert'] as string[]).includes(inp.kind)) return
+  if (!inp.kind || !inp.title || !(['writing', 'book', 'watch', 'game', 'interview', 'event', 'project', 'cert'] as string[]).includes(inp.kind)) return
   const info = kindInfo(inp.kind)
   l.records ??= []
   const old = findRec(l.records, inp)
@@ -276,9 +276,15 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
       const old = findRec(l.records, inp)
       if (old) {
         for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters')) (old as unknown as Record<string, unknown>)[k] = v
+        if (inp.kind === 'writing' && inp.chapters?.length) {
+          old.chapters ??= []
+          for (const c of inp.chapters) { const m = old.chapters.find(x => x.title === c.title); if (m) Object.assign(m, { text: c.text ?? m.text, status: c.status ?? m.status }); else old.chapters.push({ ...c, id: c.id ?? uid(), at: c.at ?? today() }) }
+          old.progress = old.chapters.length
+        }
         old.updatedAt = Date.now(); updated++
       } else {
-        l.records.push({ chapters: [], status: kindInfo(inp.kind).statuses[0], ...inp, id: inp.id ?? uid(), updatedAt: Date.now() } as Rec); added++
+        const chapters = (inp.chapters ?? []).map(c => ({ ...c, id: c.id ?? uid(), at: c.at ?? today() }))
+        l.records.push({ status: kindInfo(inp.kind).statuses[0], ...inp, chapters, ...(inp.kind === 'writing' && chapters.length ? { progress: chapters.length } : {}), id: inp.id ?? uid(), updatedAt: Date.now() } as Rec); added++
       }
     }
     for (const o of extra.story ?? []) { const i = l.story.findIndex(x => x.id === o.id); if (i >= 0) l.story[i] = { ...l.story[i], ...o, done: l.story[i].done || o.done }; else { const b = l.story.findIndex(x => x.boss); b >= 0 && !o.boss ? l.story.splice(b, 0, o) : l.story.push(o) } }
@@ -288,4 +294,17 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
   last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '')
   persist(); emit()
   return { added, updated }
+}
+
+/** Add or replace chapters of a story with their full text (from files or the editor). */
+export function putChapters(id: string, chs: { title: string; text: string; status?: string }[]) {
+  const r = life.records?.find(x => x.id === id)
+  if (!r || !chs.length) return
+  change('record', `${r.title}: ${chs.length === 1 ? `chapter ${chs[0].title} saved` : `${chs.length} chapters saved`}`, l => {
+    const t = l.records!.find(x => x.id === id)!
+    t.chapters ??= []
+    for (const c of chs) { const m = t.chapters.find(x => x.title === c.title); if (m) { m.text = c.text; if (c.status) m.status = c.status } else t.chapters.push({ id: uid(), title: c.title.slice(0, 200), text: c.text, status: c.status, at: today() }) }
+    if (t.kind === 'writing') t.progress = t.chapters.length
+    t.updatedAt = Date.now()
+  }, { confidant: kindInfo(r.kind).conf })
 }

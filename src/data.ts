@@ -33,9 +33,10 @@ export interface AgendaItem { id: string; date: string; time: string; title: str
 export type EntryKind = 'log' | 'stat' | 'confidant' | 'story' | 'agenda' | 'journal' | 'record' | 'system'
 
 /** Trackers: every book, watch, game, interview, event, project and certification is one record. */
-export type RecKind = 'book' | 'watch' | 'game' | 'interview' | 'event' | 'project' | 'cert'
+export type RecKind = 'writing' | 'book' | 'watch' | 'game' | 'interview' | 'event' | 'project' | 'cert'
 export interface KindInfo { id: RecKind; name: string; one: string; conf: string; stat: StatId; sub: string; statuses: string[]; done: string[]; active: string[]; unit?: string }
 export const KINDS: KindInfo[] = [
+  { id: 'writing', name: 'My writing', one: 'story', conf: 'write', stat: 'charm', sub: 'Language and kind', statuses: ['idea', 'drafting', 'revising', 'submitted', 'published', 'parked'], done: ['submitted', 'published'], active: ['drafting', 'revising'], unit: 'chapters' },
   { id: 'book', name: 'Books', one: 'book', conf: 'lit', stat: 'knowledge', sub: 'Author', statuses: ['to read', 'reading', 'finished', 'dropped'], done: ['finished'], active: ['reading'], unit: 'pages' },
   { id: 'watch', name: 'Watched', one: 'movie or show', conf: 'anime', stat: 'kindness', sub: 'Movie, anime or series', statuses: ['to watch', 'watching', 'watched', 'dropped'], done: ['watched'], active: ['watching'], unit: 'episodes' },
   { id: 'game', name: 'Games', one: 'game', conf: 'game', stat: 'guts', sub: 'Platform', statuses: ['to play', 'playing', 'played', 'finished', 'platinum', 'dropped'], done: ['played', 'finished', 'platinum'], active: ['playing'], unit: '% done' },
@@ -45,7 +46,8 @@ export const KINDS: KindInfo[] = [
   { id: 'cert', name: 'Certifications', one: 'certification', conf: 'scaler', stat: 'knowledge', sub: 'Issuer', statuses: ['planned', 'preparing', 'earned'], done: ['earned'], active: ['preparing'] },
 ]
 export const kindInfo = (k: RecKind) => KINDS.find(x => x.id === k)!
-export interface Chapter { id: string; title: string; note?: string; at: string }
+export interface Chapter { id: string; title: string; note?: string; at: string; text?: string; status?: string }
+export const words = (t?: string) => (t ?? '').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length
 export interface Rec {
   id: string; kind: RecKind; title: string; sub?: string; status: string
   /** Main date: finished, attended or earned. YYYY-MM-DD. */ date?: string

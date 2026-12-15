@@ -1,6 +1,6 @@
 # Life Quest
 
-A Persona-style life tracker: a master dashboard across every area and channel, trackers (books with chapter notes and reviews, movies and anime, games, interviews, events, projects, certifications), five social stats, fifteen confidants, the job switch as the main story, a weekly calendar, a daily log and a full history of every change. React + Vite, no backend.
+A Persona-style life tracker: a master dashboard across every area and channel, trackers (my writing, with every chapter in full; books with chapter notes and reviews, movies and anime, games, interviews, events, projects, certifications), five social stats, fifteen confidants, the job switch as the main story, a weekly calendar, a daily log and a full history of every change. React + Vite, no backend.
 
 - **Sign-in:** Google, the same way as Interview Quest (Google Identity Services token flow, `drive.file` scope only).
 - **Records:** saved to a **Life Quest** folder in your Google Drive:
@@ -8,6 +8,7 @@ A Persona-style life tracker: a master dashboard across every area and channel, 
   - `activity-log.csv`: every change and log entry, one row each; opens in Google Sheets.
   - `Backups/life-YYYY-MM-DD.json`: one copy per day, never deleted.
 - **Import:** Trackers → Import takes a Bookmory CSV export, an interview sheet saved as CSV (Company, Role, Date and time, Round, Mode, Status, Next step) or a Life Quest starter JSON (`{ records, story, agenda }`). Importing again updates records and keeps your reviews and notes.
+- **My writing:** each story keeps every chapter's full text, word counts and status. Add chapters in the app, pick chapter files (.md or .txt), or pack a folder of drafts with `node scripts/pack-writing.mjs <stories-folder> <out.json>` and import the result. Story text stays in your browser and Drive, never in this repo.
 - **Daily journal:** Claude writes a `Life Quest journal` JSON file to your Drive each night from your Claude Duet chats. Link it once in the app (Google's file picker); each new day's stat points and confidant steps are applied once and recorded in the history. Format: [JOURNAL_FORMAT.md](JOURNAL_FORMAT.md).
 
 ## Run it

@@ -113,3 +113,6 @@ h3.sub{font-size:28px;margin:28px 0 4px}
 .chs ol{margin:0 0 10px;padding-left:22px;display:grid;gap:6px}.chs .note{display:block;color:var(--mut);font-size:14px;white-space:pre-wrap}
 .imp{margin-top:24px;border-top:3px solid var(--line);padding-top:14px;max-width:720px}.imp h3{font-size:26px}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;cursor:pointer}.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.lnk{background:none;color:var(--ink);padding:0;min-height:32px;text-align:left;text-decoration:underline;text-decoration-color:var(--red);text-underline-offset:4px}
+.ms ol{gap:10px}.read{margin-top:6px}
+.prose{white-space:pre-wrap;background:#f4f1ea;color:#1a1a1a;font:18px/1.75 Georgia,"Noto Serif Tamil","Latha",serif;padding:clamp(16px,4vw,36px);max-width:760px;max-height:75vh;overflow:auto;margin-top:8px}
