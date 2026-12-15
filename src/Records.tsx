@@ -149,8 +149,8 @@ function Importer() {
       const text = await file.text()
       if (/\.json$/i.test(file.name) || text.trim().startsWith('{')) {
         const s = fromStarter(text)
-        const r = importRecords(s.records ?? [], file.name, { story: s.story, agenda: s.agenda, gym: s.gym })
-        setMsg(`Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}${s.gym ? `, and your ${s.gym.days.length}-day gym plan` : ''}.`)
+        const r = importRecords(s.records ?? [], file.name, { story: s.story, agenda: s.agenda, gym: s.gym, routines: s.routines })
+        setMsg(`Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}${s.gym ? `, your ${s.gym.days.length}-day gym plan` : ''}${s.routines?.length ? ` and ${s.routines.length} to-do items` : ''}.`)
       } else if (looksLikeBookmory(text)) {
         const recs = fromBookmory(text)
         const r = importRecords(recs, 'Bookmory export')

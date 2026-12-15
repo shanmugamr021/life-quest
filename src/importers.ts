@@ -1,7 +1,7 @@
 // Turns files you already have into tracker records: a Bookmory CSV export, the interview sheet
 // (downloaded as CSV), a Netflix viewing activity CSV, any watch or game list with a Title column,
 // or a Life Quest starter file (JSON). Nothing personal lives in this repo.
-import type { AgendaItem, GymPlan, Objective, Rec, RecKind } from './data'
+import { CONF_STAT, CONFIDANTS, STATS, type AgendaItem, type GymPlan, type Objective, type Per, type Rec, type RecKind, type Routine } from './data'
 
 type In = Partial<Rec> & { kind: RecKind; title: string }
 
@@ -86,15 +86,16 @@ export function fromInterviews(text: string): In[] {
   }).filter(Boolean) as In[]
 }
 
-export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan }
+export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: Routine[] }
 export function fromStarter(text: string): Starter {
   const j = JSON.parse(text) as Starter
-  if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda) && !Array.isArray(j.gym?.days))) throw new Error('This JSON has no records, story, agenda or gym plan.')
+  if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda) && !Array.isArray(j.gym?.days) && !Array.isArray(j.routines))) throw new Error('This JSON has no records, story, agenda, gym plan or to-do list.')
   return {
     records: (j.records ?? []).filter(r => r && typeof r.title === 'string' && typeof r.kind === 'string').slice(0, 2000),
     story: (j.story ?? []).filter(o => o && typeof o.id === 'string' && typeof o.title === 'string').map(o => ({ id: o.id, title: o.title, detail: String(o.detail ?? ''), when: o.when, done: Boolean(o.done), doneAt: o.doneAt, boss: Boolean(o.boss) })),
     agenda: (j.agenda ?? []).filter(a => a && typeof a.date === 'string' && typeof a.title === 'string').map(a => ({ date: a.date, time: String(a.time ?? 'Any time'), title: a.title, key: Boolean(a.key) })),
     gym: gymPlan(j.gym),
+    routines: routines(j.routines),
   }
 }
 
@@ -148,4 +149,17 @@ export function fromList(text: string): In[] {
     const sub = game ? pf || undefined : [type ? type[0].toUpperCase() + type.slice(1) : '', pf].filter(Boolean).join(' · ') || undefined
     return { id: (game ? 'gm-' : 'wt-') + hash(title.toLowerCase()), kind, title, sub, status, date: isoish(get(r, c.dt)), rating: isNaN(rating) ? undefined : rating, review: get(r, c.rv) || undefined }
   }).filter(Boolean) as In[]
+}
+
+/** To-do items from a starter file. Unknown channels or stats are dropped or defaulted. */
+export function routines(list: unknown): Routine[] {
+  if (!Array.isArray(list)) return []
+  const pers: Per[] = ['day', 'week', 'month']
+  return (list as Partial<Routine>[]).filter(r => r && typeof r.title === 'string' && CONFIDANTS.some(c => c.id === r.conf)).slice(0, 40).map((r, i) => ({
+    id: typeof r.id === 'string' ? r.id : `rt-${i}`, title: r.title!.slice(0, 80), conf: r.conf!,
+    stat: STATS.some(x => x.id === r.stat) ? r.stat! : CONF_STAT[r.conf!] ?? 'charm',
+    per: pers.includes(r.per as Per) ? r.per as Per : 'week', target: Math.min(31, Math.max(1, Math.round(Number(r.target) || 1))),
+    time: typeof r.time === 'string' ? r.time.slice(0, 20) : undefined, auto: r.auto === 'workout' ? 'workout' : undefined,
+    done: Array.isArray(r.done) ? r.done.filter(d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)) : [], updatedAt: 0,
+  }))
 }

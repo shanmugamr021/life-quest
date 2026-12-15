@@ -1,6 +1,6 @@
 // The one record of everything: kept per Google account in this browser, and mirrored to Drive by sync/driveSync.ts.
 import { useSyncExternalStore } from 'react'
-import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type GymDay, type GymPlan, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
+import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
 
 const KEY = (sub: string) => `life-quest-data-v1-${sub}`
 let sub = ''
@@ -138,8 +138,11 @@ export function mergeLife(raw: string) {
   const recs = new Map<string, Rec>()
   for (const r of [...(life.records ?? []), ...(remote.records ?? [])]) { const o = recs.get(r.id); if (!o || r.updatedAt > o.updatedAt) recs.set(r.id, r) }
   const removed = new Set(log.filter(e => e.kind === 'record' && e.note?.startsWith('removed:')).map(e => e.note!.slice(8)))
+  const rts = new Map<string, Routine>()
+  for (const r of [...(life.routines ?? []), ...(remote.routines ?? [])]) { const o = rts.get(r.id); if (!o || r.updatedAt > o.updatedAt) rts.set(r.id, r) }
+  const gone = new Set(log.filter(e => e.note?.startsWith('todo-removed:')).map(e => e.note!.slice(13)))
   const gym = (life.gym?.updatedAt ?? 0) >= (remote.gym?.updatedAt ?? 0) ? life.gym ?? remote.gym : remote.gym
-  life = { ...base, log, records: [...recs.values()].filter(r => !removed.has(r.id)), gym, journal: j ? { ...j, applied } : undefined }
+  life = { ...base, log, records: [...recs.values()].filter(r => !removed.has(r.id)), gym, routines: [...rts.values()].filter(r => !gone.has(r.id)), journal: j ? { ...j, applied } : undefined }
   persist(); emit()
 }
 
@@ -164,6 +167,7 @@ export function applyJournal(days: JournalDay[]) {
       next.log.push({ id: uid(), at: /^\d{4}-\d\d-\d\d$/.test(d.date) ? `${d.date}T12:00:00.000Z` : at, kind: 'journal', text: String(it.text).slice(0, 300), confidant: c, note: c ? undefined : it.area })
     }
     for (const r of (d.records ?? []).slice(0, 60)) upsertInto(next, r, at, `journal ${d.date}`)
+    for (const t of (d.todo ?? []).slice(0, 30)) { const r = findRoutine(next, String(t)); if (r && /^\d{4}-\d\d-\d\d$/.test(d.date) && !r.done.includes(d.date)) tickInto(next, r, d.date, true, `journal ${d.date}`) }
     for (const p of d.points ?? []) {
       if (!STATS.some(s => s.id === p.stat)) continue
       const n = Math.min(3, Math.max(1, Math.round(p.n ?? 1)))
@@ -269,7 +273,7 @@ export function removeChapter(id: string, chId: string) {
 }
 
 /** Bring in many records at once (Bookmory export, interview sheet, starter file). Your own reviews and chapter notes are kept. */
-export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan } = {}) {
+export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: Routine[] } = {}) {
   let added = 0, updated = 0
   change('record', `Imported from ${source}`, l => {
     l.records ??= []
@@ -291,9 +295,11 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     for (const o of extra.story ?? []) { const i = l.story.findIndex(x => x.id === o.id); if (i >= 0) l.story[i] = { ...l.story[i], ...o, done: l.story[i].done || o.done }; else { const b = l.story.findIndex(x => x.boss); b >= 0 && !o.boss ? l.story.splice(b, 0, o) : l.story.push(o) } }
     for (const a of extra.agenda ?? []) if (!l.agenda.some(x => x.date === a.date && x.title === a.title)) l.agenda.push({ ...a, id: a.id ?? uid() })
     if (extra.gym?.days.length) l.gym = { ...extra.gym, updatedAt: Date.now() }
+    l.routines ??= []
+    for (const r of extra.routines ?? []) { const o = l.routines.find(x => x.id === r.id); if (o) Object.assign(o, { ...r, done: [...new Set([...o.done, ...r.done])], updatedAt: Date.now() }); else l.routines.push({ ...r, updatedAt: Date.now() }) }
   })
   const last = life.log[life.log.length - 1]
-  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '')
+  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '') + (extra.routines?.length ? `, ${extra.routines.length} to-do items` : '')
   persist(); emit()
   return { added, updated }
 }
@@ -330,4 +336,65 @@ export function logWorkout(day: GymDay, date: string, sets: SetLog[], note: stri
     const i = l.records.findIndex(x => x.id === id)
     if (i >= 0) l.records[i] = rec; else { l.records.push(rec); if (did.length) bump(l, 'guts', 1) }
   }, { confidant: 'gym', stat: old || !did.length ? undefined : 'guts', note: note.slice(0, 1000) || undefined })
+}
+
+// ---------- To-do ----------
+
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** First day of the day, week (Monday) or month that a date falls in, and the day after it ends. */
+export function period(per: Per, date: string) {
+  const d = new Date(date + 'T00:00:00')
+  if (per === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  if (per === 'month') d.setDate(1)
+  const e = new Date(d)
+  if (per === 'day') e.setDate(e.getDate() + 1); else if (per === 'week') e.setDate(e.getDate() + 7); else e.setMonth(e.getMonth() + 1)
+  return { from: ymd(d), to: ymd(e) }
+}
+/** Days a to-do was done: your ticks, plus any linked tracker records (like gym sessions) done that day. */
+export function routineDays(l: Life, r: Routine) {
+  const days = new Set(r.done)
+  if (r.auto) for (const x of l.records ?? []) if (x.kind === r.auto && x.date && kindInfo(x.kind).done.includes(x.status)) days.add(x.date)
+  return days
+}
+export function routineCount(l: Life, r: Routine, date = today()) {
+  const { from, to } = period(r.per, date)
+  return [...routineDays(l, r)].filter(d => d >= from && d < to).length
+}
+function findRoutine(l: Life, key: string) {
+  const k = key.trim().toLowerCase()
+  return (l.routines ?? []).find(r => r.id === key) ?? (l.routines ?? []).find(r => r.title.toLowerCase() === k) ?? (l.routines ?? []).find(r => r.title.toLowerCase().includes(k) || k.includes(r.title.toLowerCase()))
+}
+function tickInto(l: Life, r: Routine, date: string, on: boolean, from = '') {
+  const before = routineCount(l, r, date)
+  r.done = on ? [...new Set([...r.done, date])].sort() : r.done.filter(d => d !== date)
+  r.updatedAt = Date.now()
+  const after = routineCount(l, r, date)
+  const span = r.per === 'day' ? 'today' : r.per === 'week' ? 'this week' : 'this month'
+  let text = `To-do: ${r.title} ${on ? 'done' : 'unticked'} on ${date} · ${after}/${r.target} ${span}`
+  if (before < r.target && after >= r.target) { bump(l, r.stat, 1); text += ` · target met, ${statName(r.stat)} +1` }
+  else if (before >= r.target && after < r.target) { bump(l, r.stat, -1); text += ` · ${statName(r.stat)} -1` }
+  l.log.push({ id: uid(), at: new Date().toISOString(), kind: 'confidant', text: text + (from ? ` from ${from}` : ''), confidant: r.conf, stat: before < r.target && after >= r.target ? r.stat : undefined })
+}
+/** Tick or untick a to-do for a day. */
+export function tickRoutine(id: string, date: string, on: boolean) {
+  const r = life.routines?.find(x => x.id === id)
+  if (!r || (on && r.done.includes(date)) || (!on && !r.done.includes(date))) return
+  undoStack.push(JSON.stringify(life)); if (undoStack.length > 30) undoStack.shift()
+  const next = structuredClone(life)
+  tickInto(next, next.routines!.find(x => x.id === id)!, date, on)
+  next.updatedAt = Date.now(); life = next
+  persist(); emit(); changeListeners.forEach(f => f())
+}
+export function saveRoutine(r: Omit<Routine, 'id' | 'done' | 'updatedAt'> & { id?: string }) {
+  const old = r.id ? life.routines?.find(x => x.id === r.id) : undefined
+  change('confidant', old ? `To-do changed: ${r.title}, ${r.target} a ${r.per}` : `To-do added: ${r.title}, ${r.target} a ${r.per}`, l => {
+    l.routines ??= []
+    const t = old && l.routines.find(x => x.id === old.id)
+    if (t) Object.assign(t, r, { updatedAt: Date.now() })
+    else l.routines.push({ ...r, id: r.id ?? 'rt-' + uid(), done: [], updatedAt: Date.now() })
+  }, { confidant: r.conf })
+}
+export function removeRoutine(id: string) {
+  const r = life.routines?.find(x => x.id === id)
+  if (r) change('confidant', `To-do removed: ${r.title}`, l => { l.routines = (l.routines ?? []).filter(x => x.id !== id) }, { confidant: r.conf, note: 'todo-removed:' + id })
 }

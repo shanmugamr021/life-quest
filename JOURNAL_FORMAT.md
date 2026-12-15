@@ -34,6 +34,7 @@ One JSON file named `Life Quest journal` in Google Drive. Claude rewrites it onc
 - `confidants[].id`: one of `job`, `work`, `prep`, `scaler`, `gym`, `run`, `lit`, `write`, `contest`, `bed`, `self`, `social`, `money`, `anime`, `game`. `step` is 1 or -1.
 - The app applies each `date` once, so rewriting a day does not double its points.
 - `items[].area`: a channel name or confidant id. Each item lands in that channel's activity on the master dashboard.
+- `todo`: to-do items done that day, by id or title (like `"Bedtime story"`). Each is ticked once for that date.
 - `records`: tracker records to add or update, matched by `kind` and `title` (and `date` for interviews and events).
   - `kind`: `writing`, `book`, `watch`, `game`, `workout`, `interview`, `event`, `project` or `cert`. Gym sessions are best logged in the app, against the plan.
   - `status` must be one the app knows for that kind (see `KINDS` in `src/data.ts`). A record that becomes done (finished, watched, attended, earned, shipped) adds +1 to its stat.

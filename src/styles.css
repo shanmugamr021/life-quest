@@ -129,3 +129,13 @@ h3.sub{font-size:28px;margin:28px 0 4px}
 .glog .ck{display:flex;gap:6px;align-items:center}.glog input{min-height:40px}.glog .row{display:flex;gap:8px}
 .recs details summary{list-style:none;cursor:pointer}.recs details summary::-webkit-details-marker{display:none}
 .sets{margin:0 0 8px;padding-left:22px;display:grid;gap:4px}.sets .sk{opacity:.55}.sets span{color:var(--mut)}
+.todo{background:#16161a;border-block:3px solid var(--yel)}
+.tdl{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:8px}
+.tdl li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--pan);padding:10px 12px;border-left:6px solid var(--red)}
+.tdl li.met{border-left-color:var(--ink);opacity:.8}.tdl li.late{border-left-color:var(--yel)}
+.tk{width:48px;height:48px;min-height:48px;padding:0;background:#2a2a30;color:var(--blk);font:900 28px/1 system-ui;border:3px solid var(--ink)}
+.tk.on{background:var(--yel);border-color:var(--yel)}
+.tx b{font-size:19px;display:block}.tx .small{display:block}
+.wk{display:flex;gap:4px;margin-top:6px}.wk button{width:30px;min-height:30px;height:30px;padding:0;font-size:13px;font-weight:800;background:#2a2a30;color:var(--ink)}
+.wk button.on{background:var(--red)}.wk button:disabled{opacity:.3}
+.tdf{display:grid;gap:10px;max-width:720px}.tdf label{display:grid;gap:2px}.tdf .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}

@@ -59,6 +59,11 @@ export interface Rec {
 export interface GymExercise { name: string; sets?: number; reps?: string }
 export interface GymDay { id: string; name: string; focus: string; exercises: GymExercise[] }
 export interface GymPlan { days: GymDay[]; time?: string; start?: string; updatedAt?: number }
+/** A recurring goal on the to-do list: tick it on the days you do it. Meeting the target for the day, week or month earns +1 to its stat. */
+export type Per = 'day' | 'week' | 'month'
+export interface Routine { id: string; title: string; conf: string; stat: StatId; per: Per; target: number; time?: string; auto?: RecKind; done: string[]; updatedAt: number }
+/** Which stat a channel's to-do feeds, unless you pick another. */
+export const CONF_STAT: Record<string, StatId> = { job: 'proficiency', work: 'proficiency', prep: 'proficiency', money: 'proficiency', scaler: 'knowledge', lit: 'knowledge', gym: 'guts', run: 'guts', game: 'guts', write: 'charm', contest: 'charm', social: 'charm', bed: 'kindness', self: 'kindness', anime: 'kindness' }
 export interface Entry { id: string; at: string; kind: EntryKind; text: string; stat?: StatId; confidant?: string; minutes?: number; note?: string }
 
 export interface Life {
@@ -71,6 +76,7 @@ export interface Life {
   log: Entry[]
   records?: Rec[]
   gym?: GymPlan
+  routines?: Routine[]
   journal?: { fileId: string; name: string; applied: string[] }
 }
 
@@ -83,6 +89,8 @@ export interface JournalDay {
   confidants?: { id: string; step?: number; why?: string }[]
   /** Tracker records to add or update, matched by kind and title (and date for interviews and events). */
   records?: (Partial<Rec> & { kind: RecKind; title: string; chapter?: { title: string; note?: string } })[]
+  /** To-do items done that day, by id or title. */
+  todo?: string[]
 }
 
 export const seed = (): Life => ({

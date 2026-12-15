@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
 import { CONFIDANTS, STATS, type Entry, type RecKind, type StatId } from './data'
 import { Gym } from './Gym'
+import { Todo } from './Todo'
 import { Overview } from './Overview'
 import { Records } from './Records'
 import { addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
@@ -97,7 +98,7 @@ function Dashboard() {
     <>
       <SyncBar />
       <nav className="scroll" aria-label="Sections">
-        {[['overview', 'Dashboard'], ['trackers', 'Trackers'], ['gym', 'Gym'], ['stats', 'Stats'], ['journal', 'Journal'], ['story', 'Main story'], ['calendar', 'Calendar'], ['confidants', 'Confidants'], ['log', 'Log'], ['history', 'History']].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}
+        {[['todo', 'To-do'], ['overview', 'Dashboard'], ['trackers', 'Trackers'], ['gym', 'Gym'], ['stats', 'Stats'], ['journal', 'Journal'], ['story', 'Main story'], ['calendar', 'Calendar'], ['confidants', 'Confidants'], ['log', 'Log'], ['history', 'History']].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}
         <button className="b g sm" disabled={!canUndo()} onClick={undo}>Undo</button>
       </nav>
 
@@ -117,6 +118,7 @@ function Dashboard() {
         </div>
       </header>
 
+      <Todo />
       <Overview go={goKind} />
       <Records kind={kind} setKind={setKind} />
       <Gym />
