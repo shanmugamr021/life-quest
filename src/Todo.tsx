@@ -34,7 +34,7 @@ export function Todo() {
               <button className={`tk ${did ? 'on' : ''}`} aria-pressed={did} aria-label={`${r.title} done today`} onClick={() => tickRoutine(r.id, t, !did)}>{did ? '✓' : ''}</button>
               <div className="tx">
                 <b>{r.title}</b>
-                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time ? ` · ${r.time}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ' · gym sessions count' : ''}{behind ? ' · behind' : ''}</span>
+                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time ? ` · ${r.time}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ` · ${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : ''}{behind ? ' · behind' : ''}</span>
                 <div className="wk">{days.map((d, i) => <button key={d} disabled={d > t} className={done.has(d) ? 'on' : ''} aria-pressed={done.has(d)} aria-label={`${r.title} ${DN[i]} ${d}`} onClick={() => tickRoutine(r.id, d, !r.done.includes(d))}>{DN[i][0]}</button>)}</div>
               </div>
               <button className="b g sm" onClick={() => setEdit(r)}>Edit</button>
