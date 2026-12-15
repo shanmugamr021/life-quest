@@ -1,12 +1,13 @@
 // The trackers: books (with chapter notes and reviews), watched, games, interviews, events, projects and certifications.
 import { useMemo, useState, type FormEvent } from 'react'
 import { KINDS, kindInfo, words, type Chapter, type Rec, type RecKind } from './data'
+import { Desk, Fixes, Play } from './Writing'
 import { fromBookmory, fromInterviews, fromLibrary, fromList, looksLikeLibrary, fromNetflix, fromStarter, looksLikeBookmory, looksLikeInterviews, looksLikeList, looksLikeNetflix } from './importers'
 import { SectionHead } from './ui'
-import { addChapter, importRecords, putChapters, removeChapter, removeRecord, saveRecord, today, useLife } from './store'
+import { addChapter, importRecords, patchChapter, putChapters, removeChapter, removeRecord, saveRecord, today, useLife } from './store'
 
 const stars = (n?: number) => n === undefined ? '' : '★'.repeat(Math.floor(n)) + (n % 1 >= 0.5 ? '½' : '')
-export const storyWords = (r: Rec) => (r.chapters ?? []).reduce((a, c) => a + words(c.text), 0)
+export const storyWords = (r: Rec) => (r.chapters ?? []).reduce((a, c) => a + words(c.text), 0) || r.wc || 0
 const numOrUndef = (s: string) => { const n = Number(s); return s.trim() === '' || !isFinite(n) ? undefined : n }
 
 export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind) => void }) {
@@ -33,6 +34,7 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
               {k.name} <span>{(life.records ?? []).filter(r => r.kind === k.id).length}</span>
             </button>))}
         </div>
+        {kind === 'writing' && <Desk recs={all} onOpen={id => { setStatus('all'); setQ(''); setOpen(id); setN(Math.max(n, all.length)); setTimeout(() => document.getElementById(`rec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }} />}
         <div className="chips">
           <button className={status === 'all' ? 'on' : ''} onClick={() => setStatus('all')}>All {all.length}</button>
           {info.statuses.map(st => <button key={st} className={status === st ? 'on' : ''} onClick={() => setStatus(st)}>{st} {count(st)}</button>)}
@@ -45,11 +47,11 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
         <ul className="recs">
           {rows.length === 0 && <li className="small">Nothing here yet. Add one, or import a file below.</li>}
           {rows.slice(0, n).map(r => (
-            <li key={r.id} className={open === r.id ? 'open' : ''}>
+            <li key={r.id} id={`rec-${r.id}`} className={open === r.id ? 'open' : ''}>
               <button className="rh" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>
                 <span className="tt"><b>{r.title}</b>{r.sub && <span className="small"> · {r.sub}</span>}</span>
                 <span className={`st ${info.done.includes(r.status) ? 'd' : info.active.includes(r.status) ? 'a' : ''}`}>{r.status}</span>
-                <span className="small">{[r.date ?? r.start, stars(r.rating), r.total && r.progress !== undefined && !info.done.includes(r.status) ? `${r.progress}/${r.total} ${info.unit ?? ''}` : '', r.kind === 'writing' ? `${r.chapters?.length ?? 0} chapters · ${storyWords(r).toLocaleString()} words` : r.chapters?.length ? `${r.chapters.length} notes` : ''].filter(Boolean).join(' · ')}</span>
+                <span className="small">{[r.date ?? r.start, stars(r.rating), r.total && r.progress !== undefined && !info.done.includes(r.status) ? `${r.progress}/${r.total} ${info.unit ?? ''}` : '', r.kind === 'writing' ? `${r.short ? 'short story · ' : ''}${r.chapters?.length ? `${r.chapters.length} chapters · ` : ''}${storyWords(r).toLocaleString()} words` : r.chapters?.length ? `${r.chapters.length} notes` : ''].filter(Boolean).join(' · ')}</span>
                 {r.total && r.progress !== undefined ? <span className="pb"><i style={{ width: `${Math.min(100, (r.progress / r.total) * 100)}%` }} /></span> : null}
               </button>
               {open === r.id && <Editor kind={kind} rec={r} onDone={() => setOpen(null)} />}
@@ -67,6 +69,7 @@ function Editor({ kind, rec, onDone }: { kind: RecKind; rec?: Rec; onDone: () =>
   const [f, setF] = useState({
     title: rec?.title ?? '', sub: rec?.sub ?? '', status: rec?.status ?? info.statuses[kind === 'interview' ? 1 : 0], date: rec?.date ?? '', start: rec?.start ?? '',
     rating: rec?.rating?.toString() ?? '', progress: rec?.progress?.toString() ?? '', total: rec?.total?.toString() ?? '', review: rec?.review ?? '', notes: rec?.notes ?? '', tags: rec?.tags ?? '',
+    target: rec?.target?.toString() ?? '', due: rec?.due ?? '', short: rec?.short ? 'yes' : '', cname: rec?.contest?.name ?? '', cdead: rec?.contest?.deadline ?? '', csent: rec?.contest?.sent ?? '', cto: rec?.contest?.to ?? '', cres: rec?.contest?.result ?? '',
   })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const id = rec?.id ?? 'new'
@@ -79,6 +82,10 @@ function Editor({ kind, rec, onDone }: { kind: RecKind; rec?: Rec; onDone: () =>
       date: f.date || (done && !rec?.date ? today() : undefined), start: f.start || undefined,
       rating: numOrUndef(f.rating), progress: numOrUndef(f.progress), total: numOrUndef(f.total),
       review: f.review.trim() || undefined, notes: f.notes.trim() || undefined, tags: f.tags.trim() || undefined,
+      ...(kind === 'writing' ? {
+        target: numOrUndef(f.target), due: f.due || undefined, short: f.short === 'yes' || undefined,
+        contest: f.cname.trim() ? { name: f.cname.trim(), deadline: f.cdead || undefined, sent: f.csent || undefined, to: f.cto.trim() || undefined, result: f.cres.trim() || undefined } : undefined,
+      } : {}),
     })
     onDone()
   }
@@ -97,6 +104,16 @@ function Editor({ kind, rec, onDone }: { kind: RecKind; rec?: Rec; onDone: () =>
             <div><label htmlFor={`to-${id}`}>Total ({info.unit})</label><input id={`to-${id}`} type="number" inputMode="numeric" min="0" value={f.total} onChange={set('total')} /></div>
           </>}
           <div><label htmlFor={`tg-${id}`}>Tags</label><input id={`tg-${id}`} value={f.tags} onChange={set('tags')} placeholder="Comma separated" /></div>
+          {kind === 'writing' && <>
+            <div><label htmlFor={`wt-${id}`}>Word target</label><input id={`wt-${id}`} type="number" inputMode="numeric" min="0" step="500" value={f.target} onChange={set('target')} /></div>
+            <div><label htmlFor={`wd-${id}`}>Finish by</label><input id={`wd-${id}`} type="date" value={f.due} onChange={set('due')} /></div>
+            <div><label htmlFor={`ws-${id}`}>Shelf</label><select id={`ws-${id}`} value={f.short} onChange={set('short')}><option value="">Long story</option><option value="yes">Short story</option></select></div>
+            <div><label htmlFor={`cn-${id}`}>Contest</label><input id={`cn-${id}`} value={f.cname} onChange={set('cname')} /></div>
+            <div><label htmlFor={`cd-${id}`}>Contest deadline</label><input id={`cd-${id}`} type="date" value={f.cdead} onChange={set('cdead')} /></div>
+            <div><label htmlFor={`cs-${id}`}>Sent on</label><input id={`cs-${id}`} type="date" value={f.csent} onChange={set('csent')} /></div>
+            <div><label htmlFor={`ct2-${id}`}>Sent to</label><input id={`ct2-${id}`} value={f.cto} onChange={set('cto')} /></div>
+            <div><label htmlFor={`cr-${id}`}>Result</label><input id={`cr-${id}`} value={f.cres} onChange={set('cres')} placeholder="Awaiting result" /></div>
+          </>}
         </div>
         <label htmlFor={`rv-${id}`}>{kind === 'interview' ? 'How it went' : kind === 'project' || kind === 'writing' ? 'Summary' : 'Review'}</label>
         <textarea id={`rv-${id}`} rows={4} value={f.review} onChange={set('review')} />
@@ -219,12 +236,14 @@ function Manuscript({ rec }: { rec: Rec }) {
   return (
     <div className="chs ms">
       <h3>Chapters</h3>
-      <p className="small">{chs.length} chapters · {storyWords(rec).toLocaleString()} words{rec.total ? ` · ${chs.length} of ${rec.total} planned` : ''} · {rec.status} · updated {new Date(rec.updatedAt).toLocaleDateString()}</p>
+      <p className="small">{chs.length} chapters, {chs.filter(c => c.done).length} done · {storyWords(rec).toLocaleString()} words{rec.total ? ` · ${chs.length} of ${rec.total} planned` : ''} · {rec.status} · updated {new Date(rec.updatedAt).toLocaleDateString()}</p>
+      {!chs.length && rec.wc ? <p className="small">The text of this story is kept in your story chat; only its details are here.</p> : null}
       <ol>
         {chs.map(c => (
           <li key={c.id}>
+            <input type="checkbox" className="cdone" checked={!!c.done} aria-label={`${c.title} done`} onChange={e => patchChapter(rec.id, c.id, { done: e.target.checked }, `${c.title} ${e.target.checked ? 'done' : 'reopened'}`)} />
             <button className="lnk" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}><b>{c.title}</b></button>
-            <span className="small"> {words(c.text).toLocaleString()} words{c.status ? ` · ${c.status}` : ''}</span>
+            <span className="small"> {words(c.text).toLocaleString()} words{c.lang ? ` · ${c.lang === 'ta' ? 'Tamil' : c.lang === 'en' ? 'English' : c.lang}` : ''}{c.status ? ` · ${c.status}` : ''}{c.done ? ' · done' : ''}{(rec.fixes ?? []).some(x => x.ch === c.title && !x.done) ? ` · ${(rec.fixes ?? []).filter(x => x.ch === c.title && !x.done).length} to improve` : ''}</span>
             {open === c.id && (edit?.id === c.id ? (
               <div className="lf">
                 <textarea aria-label={`Text of ${c.title}`} rows={18} value={edit.text ?? ''} onChange={e => setEdit({ ...edit, text: e.target.value })} />
@@ -234,7 +253,8 @@ function Manuscript({ rec }: { rec: Rec }) {
             ) : (
               <div className="read">
                 <div className="row"><button className="b g sm" onClick={() => setEdit(c)}>Edit</button><button className="b g sm" onClick={() => { if (confirm(`Remove ${c.title}?`)) removeChapter(rec.id, c.id) }}>Remove</button></div>
-                <div className="prose">{c.text || c.note || 'No text yet.'}</div>
+                <div className="prose" lang={c.lang}>{c.text || c.note || 'No text yet.'}</div>
+                <Play rec={rec} ch={c} />
               </div>
             ))}
           </li>))}
@@ -250,6 +270,7 @@ function Manuscript({ rec }: { rec: Rec }) {
           <span className="small" role="status">{msg}</span>
         </div>
       </form>
+      <Fixes rec={rec} />
     </div>
   )
 }

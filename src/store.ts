@@ -1,6 +1,6 @@
 // The one record of everything: kept per Google account in this browser, and mirrored to Drive by sync/driveSync.ts.
 import { useSyncExternalStore } from 'react'
-import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type SleepDay, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
+import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Chapter, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type SleepDay, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
 
 const KEY = (sub: string) => `life-quest-data-v1-${sub}`
 let sub = ''
@@ -282,10 +282,11 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     for (const inp of recs) {
       const old = findRec(l.records, inp)
       if (old) {
-        for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters')) (old as unknown as Record<string, unknown>)[k] = v
+        for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters') && !(k === 'fixes')) (old as unknown as Record<string, unknown>)[k] = v
+        if (inp.fixes?.length) { old.fixes ??= []; for (const f of inp.fixes) if (!old.fixes.some(x => x.id === f.id)) old.fixes.push({ ...f }) }
         if (inp.kind === 'writing' && inp.chapters?.length) {
           old.chapters ??= []
-          for (const c of inp.chapters) { const m = old.chapters.find(x => x.title === c.title); if (m) Object.assign(m, { text: c.text ?? m.text, status: c.status ?? m.status }); else old.chapters.push({ ...c, id: c.id ?? uid(), at: c.at || today() }) }
+          for (const c of inp.chapters) { const m = old.chapters.find(x => x.title === c.title); if (m) Object.assign(m, { text: c.text ?? m.text, status: c.status ?? m.status, lang: c.lang ?? m.lang, done: m.done ?? c.done }); else old.chapters.push({ ...c, id: c.id ?? uid(), at: c.at || today() }) }
           old.progress = old.chapters.length
         }
         old.updatedAt = Date.now(); updated++
@@ -317,6 +318,46 @@ export function putChapters(id: string, chs: { title: string; text: string; stat
     if (t.kind === 'writing') t.progress = t.chapters.length
     t.updatedAt = Date.now()
   }, { confidant: kindInfo(r.kind).conf })
+}
+
+/** Change one chapter of a story in place: mark it done, set its language or status. */
+export function patchChapter(id: string, chId: string, patch: Partial<Pick<Chapter, 'done' | 'lang' | 'status'>>, text: string) {
+  const r = life.records?.find(x => x.id === id)
+  if (!r) return
+  change('record', `${r.title}: ${text}`, l => {
+    const c = l.records!.find(x => x.id === id)!.chapters?.find(x => x.id === chId)
+    if (c) Object.assign(c, patch)
+    l.records!.find(x => x.id === id)!.updatedAt = Date.now()
+  }, { confidant: 'write' })
+}
+
+/** Save what you wrote while playing a scene in the story chat. */
+export function addPlay(id: string, chId: string, text: string) {
+  const r = life.records?.find(x => x.id === id)
+  const ch = r?.chapters?.find(x => x.id === chId)
+  if (!r || !ch || !text.trim()) return
+  change('record', `${r.title}: roleplay saved on ${ch.title}`, l => {
+    const t = l.records!.find(x => x.id === id)!
+    const c = t.chapters!.find(x => x.id === chId)!
+    c.plays = [...(c.plays ?? []), { at: new Date().toISOString(), text: text.trim() }]
+    t.updatedAt = Date.now()
+  }, { confidant: 'write' })
+}
+
+/** The to-improve list of a story: add an item, tick it, or take it off. */
+export function editFix(id: string, op: { add: { text: string; ch?: string } } | { toggle: string } | { remove: string }) {
+  const r = life.records?.find(x => x.id === id)
+  if (!r) return
+  const f = 'toggle' in op ? r.fixes?.find(x => x.id === op.toggle) : 'remove' in op ? r.fixes?.find(x => x.id === op.remove) : undefined
+  const text = 'add' in op ? `to improve: ${op.add.text.slice(0, 60)}` : 'toggle' in op ? `${f?.done ? 'reopened' : 'fixed'}: ${f?.text.slice(0, 60)}` : `removed from to improve: ${f?.text.slice(0, 60)}`
+  change('record', `${r.title}: ${text}`, l => {
+    const t = l.records!.find(x => x.id === id)!
+    t.fixes ??= []
+    if ('add' in op) t.fixes.push({ id: uid(), text: op.add.text.trim(), ch: op.add.ch || undefined, done: false })
+    else if ('toggle' in op) { const x = t.fixes.find(y => y.id === op.toggle); if (x) x.done = !x.done }
+    else t.fixes = t.fixes.filter(y => y.id !== op.remove)
+    t.updatedAt = Date.now()
+  }, { confidant: 'write' })
 }
 
 /** Replace the gym plan (from a starter file or the plan editor). */

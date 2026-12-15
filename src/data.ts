@@ -47,13 +47,23 @@ export const KINDS: KindInfo[] = [
   { id: 'cert', name: 'Certifications', one: 'certification', conf: 'scaler', stat: 'knowledge', sub: 'Issuer', statuses: ['planned', 'preparing', 'earned'], done: ['earned'], active: ['preparing'] },
 ]
 export const kindInfo = (k: RecKind) => KINDS.find(x => x.id === k)!
-export interface Chapter { id: string; title: string; note?: string; at: string; text?: string; status?: string }
+/** A roleplay take on a scene, pasted back from the story chat. */
+export interface Play { at: string; text: string }
+export interface Chapter { id: string; title: string; note?: string; at: string; text?: string; status?: string; done?: boolean; lang?: string; plays?: Play[] }
+/** One thing to improve in a story, optionally tied to a chapter by its title. */
+export interface Fix { id: string; text: string; ch?: string; done: boolean }
+/** Where a short story was sent: contest name, deadline, date sent, to whom, and the result. */
+export interface Contest { name: string; deadline?: string; sent?: string; to?: string; result?: string }
 export const words = (t?: string) => (t ?? '').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length
 export interface Rec {
   id: string; kind: RecKind; title: string; sub?: string; status: string
   /** Main date: finished, attended or earned. YYYY-MM-DD. */ date?: string
   start?: string; rating?: number; review?: string; notes?: string
   progress?: number; total?: number; chapters?: Chapter[]; tags?: string; updatedAt: number
+  /** Writing only: a short story (shelved apart), its contest, a word target and finish date, the to-improve list,
+   *  and a word count for a story whose text is kept elsewhere. */
+  short?: boolean; contest?: Contest; target?: number; due?: string; fixes?: Fix[]; wc?: number
+  /** Writing only: the chat where you play this story's scenes (a claude.ai address). */ chat?: string
 }
 /** One day of the gym plan, like "Day 1 · Legs & Core". Sets and reps are the target; each session logs what you did. */
 export interface GymExercise { name: string; sets?: number; reps?: string }

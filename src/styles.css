@@ -150,16 +150,15 @@ h3.sub{font-size:28px;margin:28px 0 4px}
 nav a[aria-current=page]{background:var(--red)}
 .view{transform-origin:0 40%;animation:swing .55s cubic-bezier(.2,.8,.2,1)}
 @keyframes swing{from{opacity:0;transform:perspective(1400px) rotateY(-16deg) translate3d(48px,0,-140px)}}
-/* Home: stat cube and section deck */
-.hr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:center}
-.cube-wrap{--h:75px;width:calc(var(--h) * 2);height:calc(var(--h) * 2);perspective:700px}
-.cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:spin 16s linear infinite}
-.cube .f{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:var(--blk);color:var(--ink);border:4px solid var(--ink);backface-visibility:hidden}
-.cube .f small{font-weight:800;font-size:13px;color:var(--yel)}.cube .f b{font:400 46px/1 Anton,Impact,sans-serif}
-.cube .f0{transform:translateZ(var(--h))}.cube .f1{transform:rotateY(90deg) translateZ(var(--h))}.cube .f2{transform:rotateY(180deg) translateZ(var(--h))}
-.cube .f3{transform:rotateY(-90deg) translateZ(var(--h))}.cube .f4{transform:rotateX(90deg) translateZ(var(--h))}.cube .f5{transform:rotateX(-90deg) translateZ(var(--h))}
-.cube .f0{background:var(--red)}
-@keyframes spin{from{transform:rotateX(-18deg) rotateY(0)}50%{transform:rotateX(18deg) rotateY(180deg)}to{transform:rotateX(-18deg) rotateY(360deg)}}
+/* Home: rank board and section deck */
+.hr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:center}
+.rb{display:grid;gap:6px;padding:14px 16px 16px;background:var(--blk);color:var(--ink);text-decoration:none;border:4px solid var(--ink);transform:skewX(-6deg);box-shadow:10px 10px 0 var(--red)}
+.rb>*{transform:skewX(6deg)}.rb:hover,.rb:focus-visible{box-shadow:14px 14px 0 var(--yel)}
+.rbh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid var(--red);padding-bottom:4px}.rbh b{font:400 26px/1 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase}.rbh span{font-weight:800;color:var(--yel)}
+.rbr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n k p" "t t b";gap:2px 10px;align-items:center;padding:4px 0;animation:slidein .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 70ms)}
+.rbn{grid-area:n;font-weight:800;font-size:17px}.rbk{grid-area:k;font:400 24px/1 Anton,Impact,sans-serif;color:var(--red)}.rbt{grid-area:t;font-size:13px;color:var(--mut)}.rbr .pips{grid-area:p;margin:0;width:110px}.rbr .pips i{height:10px}
+.rbp{grid-area:b;width:110px;height:8px;background:#333}.rbp i{display:block;height:100%;background:var(--yel)}
+@keyframes slidein{from{opacity:0;transform:translateX(-40px) skewX(-20deg)}}
 .deckband{background:var(--blk)}
 .deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;perspective:1200px}
 .dk{display:grid;gap:4px;align-content:start;min-height:150px;padding:16px 18px;background:var(--pan);color:var(--ink);text-decoration:none;border-top:6px solid var(--red);animation:flip .6s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 45ms)}
@@ -170,8 +169,8 @@ nav a[aria-current=page]{background:var(--red)}
 /* Cards lean toward the mouse */
 .tilt,.tile,.gd{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,background .15s}
 .dk{transform-style:preserve-3d}
-@media(max-width:760px){.hr{grid-template-columns:minmax(0,1fr)}.cube-wrap{--h:60px;justify-self:center}.cube .f b{font-size:36px}}
-@media(prefers-reduced-motion:reduce){.view,.dk,.cube{animation:none!important}.cube{transform:rotateX(-18deg) rotateY(-30deg)}}
+@media(max-width:760px){.hr{grid-template-columns:minmax(0,1fr)}.rb{transform:none}.rb>*{transform:none}}
+@media(prefers-reduced-motion:reduce){.view,.dk,.rbr{animation:none!important}}
 
 /* Shared: section head with key figures, rings, rising lists, growing bars */
 .sh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px;margin-bottom:22px}
@@ -254,3 +253,21 @@ nav.scroll{scrollbar-width:none}nav.scroll::-webkit-scrollbar{display:none}
 }
 @media(prefers-reduced-motion:reduce){.rise,.fig,.tc,.ring .rf,.radar .rp,.gd.on,.meter i,.ptbar i,.cf .bar i,.pb i,.tbar i{animation:none!important}.day.today{transform:none}}
 .story .shs{color:#555}
+/* My writing: desk, short stories shelf, to-improve list, scene roleplay */
+.desk{margin:4px 0 20px}.desk h3{font-size:24px;margin:14px 0 8px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.sc{display:grid;gap:6px;align-content:start;text-align:left;padding:14px 16px;background:var(--pan);color:var(--ink);border:0;border-left:6px solid var(--red);font:inherit;cursor:pointer;animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 60ms)}
+.sc.ss{border-left-color:var(--yel)}.sc:hover,.sc:focus-visible{background:#222228}
+.sct{display:flex;justify-content:space-between;gap:8px;align-items:start}.sct b{font-size:19px;line-height:1.25}
+.scl{font-size:15px;color:var(--mut)}.scl b{color:var(--ink)}
+.sc .pb{height:7px}.scp{font-size:14px;font-weight:700;color:var(--yel)}.scp.late{color:#ff8a7a}
+.scf{justify-self:start;font-size:13px;font-weight:800;background:var(--red);color:#fff;padding:2px 8px;transform:skewX(-8deg)}
+.cdone{width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px;accent-color:var(--red)}
+.play{margin-top:10px}.play a.b{text-decoration:none}.take{margin-top:8px}.take summary{cursor:pointer;font-weight:700}
+.fixes{margin-top:18px;border-top:2px solid var(--line);padding-top:12px}.fixes h3{font-size:24px;margin-bottom:6px}
+.fixes ul{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.fixes li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;background:var(--blk);padding:8px 10px}
+.fixes li input{width:18px;height:18px;margin-top:3px;accent-color:var(--red)}.fixes li.done span{text-decoration:line-through;color:var(--mut)}
+.fixes .tag{display:inline-block;font-size:12px;font-weight:800;color:var(--yel);margin-right:8px}
+@media(prefers-reduced-motion:reduce){.sc{animation:none}}
+.cdone,.fixes li input{min-height:0;padding:0}

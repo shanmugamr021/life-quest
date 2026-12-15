@@ -206,7 +206,7 @@ function Dashboard() {
   )
 }
 
-/** The front page: date, a turning 3D cube of your stats, today at a glance, and a deck of every section. */
+/** The front page: date, a rank board of your five stats, today at a glance, and a deck of every section. */
 function Home({ now }: { now: Date }) {
   const life = useLife()
   const pct = completion(life)
@@ -232,7 +232,6 @@ function Home({ now }: { now: Date }) {
     log: `${life.log.filter(e => e.kind === 'log' && e.at.slice(0, 10) === new Date().toISOString().slice(0, 10)).length} logged today`,
     history: `${life.log.length} changes`,
   }
-  const faces = [['Today', `${dailyDone}/${daily.length}`], ...STATS.map(s => [s.name, `R${life.stats[s.id].rank}`])]
   return (
     <>
       <header className="hero band">
@@ -243,9 +242,17 @@ function Home({ now }: { now: Date }) {
             <p>Every area of life, ranked and ticked off.</p>
           </div>
           <div className="hr">
-            <div className="cube-wrap" aria-hidden="true">
-              <div className="cube">{faces.map(([a, b], i) => <div key={a} className={`f f${i}`}><small>{a}</small><b>{b}</b></div>)}</div>
-            </div>
+            <a className="rb" href="#stats" aria-label="Social stats rank board">
+              <div className="rbh"><b>Rank board</b><span>Today {dailyDone}/{daily.length}</span></div>
+              {STATS.map((s, i) => { const v = life.stats[s.id]; return (
+                <div key={s.id} className="rbr" style={{ '--i': i } as React.CSSProperties}>
+                  <span className="rbn">{s.name}</span>
+                  <span className="rbk">R{v.rank}</span>
+                  <span className="rbt">{s.ranks[v.rank - 1]}</span>
+                  <span className="pips">{[1, 2, 3, 4, 5].map(k => <i key={k} className={k <= v.rank ? 'on' : ''} />)}</span>
+                  <span className="rbp" aria-label={v.rank >= 5 ? 'Max rank' : `${v.pts} of 10 points to the next rank`}><i style={{ width: `${v.rank >= 5 ? 100 : v.pts * 10}%` }} /></span>
+                </div>) })}
+            </a>
             <div className="card">
               <div className="lab">Overall completion</div>
               <div className="pct"><CountUp n={pct} suffix="%" /></div>
