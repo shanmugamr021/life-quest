@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import { Ring, SectionHead } from './ui'
 import { BLOCK, guideFor, hm, type GuideItem } from './Guide'
+import { chatOf } from './StoryTodo'
 import { CONF_STAT, CONFIDANTS, STATS, plannedOn, timeOfDay, timeSpan, WEEKDAYS, type Per, type Prio, type Routine, type StatId } from './data'
-import { bedDate, logSleep, nextDay, period, postponeRoutine, removeRoutine, routineCount, routineDays, saveRoutine, skipRoutine, sleptMinutes, tickRoutine, today, useLife } from './store'
+import { nextScene, bedDate, logSleep, nextDay, period, postponeRoutine, removeRoutine, routineCount, routineDays, saveRoutine, skipRoutine, sleptMinutes, tickRoutine, today, useLife } from './store'
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -34,6 +35,8 @@ function Item({ x, t, days, edit, slot, clash }: { x: Row; t: string; days: stri
   const tail = [CONFIDANTS.find(c => c.id === r.conf)?.name, STATS.find(s => s.id === r.stat)?.name, r.auto ? `${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : '',
     clash ? `clashes with ${clash}` : '', !once && skip ? (r.auto === 'workout' ? 'skipped today, this workout moves to tomorrow' : 'skipped today') : !once && behind ? 'behind' : '']
   const on = once ? !!doneOn : did
+  const life = useLife()
+  const scene = !once && r.conf === 'write' && !did ? nextScene(life) : undefined
   return (
     <li className={`rise ${(once ? doneOn : met || did) ? 'met' : skip ? 'skip' : late || behind ? 'late' : ''} ${clash ? 'clash' : ''} ${(r.mins ?? 0) >= BLOCK ? 'block' : ''}`}>
       <button className={`tk ${on ? 'on' : ''}`} aria-pressed={on} aria-label={once ? `${r.title} done` : `${r.title} done today`} onClick={() => once ? tickRoutine(r.id, doneOn ?? t, !doneOn) : tickRoutine(r.id, t, !did)}>{on ? '✓' : ''}</button>
@@ -41,6 +44,7 @@ function Item({ x, t, days, edit, slot, clash }: { x: Row; t: string; days: stri
         {slot && <span className="gt">{slot}</span>}
         <b>{r.title} <Pri p={r.prio} /></b>
         <span className="small">{[...meta, ...tail].filter(Boolean).join(' · ')}</span>
+        {scene && <span className="nxs">Next scene, {scene.rec.title} ({scene.n + 1} of {scene.of}): <b>{scene.item.title}</b> <a className="b sm" href={chatOf(scene.rec.chat)} target="_blank" rel="noopener noreferrer">Play in story chat</a></span>}
         {!once && <div className="wk">{days.map((d, i) => <button key={d} disabled={d > t} className={done.has(d) ? 'on' : ''} aria-pressed={done.has(d)} aria-label={`${r.title} ${DN[i]} ${d}`} onClick={() => tickRoutine(r.id, d, !r.done.includes(d))}>{DN[i][0]}</button>)}</div>}
       </div>
       <div className="acts">

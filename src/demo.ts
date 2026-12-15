@@ -8,7 +8,7 @@ export const isDemo = () => { try { return new URLSearchParams(location.search).
 const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Bump when the demo data changes, so a browser that kept old demo data gets the new set. */
-const DEMO_VERSION = '5'
+const DEMO_VERSION = '6'
 export function freshDemo() {
   try {
     if (localStorage.getItem('life-quest-demo-version') === DEMO_VERSION) return
@@ -54,7 +54,7 @@ export function seedDemo() {
     { kind: 'game' as const, title: 'Elden Ring', sub: 'PS5', status: 'playing', progress: 40, total: 100 },
     { kind: 'interview' as const, title: 'Acme Corp', sub: '.NET developer, round 1', status: 'cleared', date: day(-3) },
     { kind: 'interview' as const, title: 'Globex', sub: 'Full stack, technical', status: 'scheduled', date: day(1) },
-    { kind: 'writing' as const, title: 'The Lighthouse Keeper', sub: 'Novel', status: 'drafting', total: 6, target: 40000, due: day(120), chapters: [{ id: 'dm-c1', at: day(-4), title: 'Chapter 1', text: 'The lamp had not gone dark in forty years.', done: true, lang: 'en' }, { id: 'dm-c2', at: day(-1), title: 'Chapter 2', text: 'Then one night, it did.', lang: 'en' }], fixes: [{ id: 'dm-f1', text: 'Show the keeper before the storm', ch: 'Chapter 1', done: false }, { id: 'dm-f2', text: 'One voice for inner thoughts', done: false }] },
+    { kind: 'writing' as const, title: 'The Lighthouse Keeper', sub: 'Novel', status: 'drafting', total: 6, target: 40000, due: day(120), chapters: [{ id: 'dm-c1', at: day(-4), title: 'Chapter 1', text: 'The lamp had not gone dark in forty years.', done: true, lang: 'en' }, { id: 'dm-c2', at: day(-1), title: 'Chapter 2', text: 'Then one night, it did.', lang: 'en' }], fixes: [{ id: 'dm-f1', text: 'Show the keeper before the storm', ch: 'Chapter 1', done: false }, { id: 'dm-f2', text: 'One voice for inner thoughts', done: false }], queue: [{ id: 'dm-q1', title: 'Ch 2: the night the lamp goes dark', done: day(-1) }, { id: 'dm-q2', title: 'Ch 3: Ravi arrives on the ferry' }, { id: 'dm-q3', title: 'Ch 3: Mira sees the lamp from the water' }, { id: 'dm-q4', title: 'Ch 4: the storm' }] },
     { kind: 'writing' as const, title: 'Paper Boats', sub: 'Short story', status: 'submitted', short: true, wc: 1200, contest: { name: 'Example monsoon story contest', deadline: day(-10), sent: day(-12), to: 'the contest editor' } },
     { kind: 'writing' as const, title: 'Rain Song', sub: 'Short story', status: 'revising', short: true, chapters: [{ id: 'dm-c3', at: day(-2), title: 'Rain Song', text: 'Every afternoon the rain came back to the same window.', lang: 'en' }], contest: { name: 'Example love story contest', deadline: day(20) } },
     { kind: 'event' as const, title: 'Poetry evening', sub: 'Town library', status: 'attended', date: day(-8) },

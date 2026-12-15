@@ -55,11 +55,14 @@ export interface Fix { id: string; text: string; ch?: string; done: boolean }
 /** Where a short story was sent: contest name, deadline, date sent, to whom, and the result. */
 export interface Contest { name: string; deadline?: string; sent?: string; to?: string; result?: string }
 export const words = (t?: string) => (t ?? '').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length
+/** One step of a story's to-do: a scene to play or a chapter task, done on a date. */
+export interface QueueItem { id: string; title: string; done?: string }
 export interface Rec {
   id: string; kind: RecKind; title: string; sub?: string; status: string
   /** Main date: finished, attended or earned. YYYY-MM-DD. */ date?: string
   start?: string; rating?: number; review?: string; notes?: string
   progress?: number; total?: number; chapters?: Chapter[]; tags?: string; updatedAt: number
+  /** Writing only: the story to-do, played one by one until the novel is complete. */ queue?: QueueItem[]
   /** Writing only: a short story (shelved apart), its contest, a word target and finish date, the to-improve list,
    *  and a word count for a story whose text is kept elsewhere. */
   short?: boolean; contest?: Contest; target?: number; due?: string; fixes?: Fix[]; wc?: number
@@ -127,6 +130,8 @@ export interface Life {
   journal?: { fileId: string; name: string; applied: string[] }
   /** Characters from your own stories (Story cast). */
   cast?: Cast[]
+  /** The story whose next scene goes on story-writing days. */
+  storyFocus?: string
 }
 
 /** One day of the journal file Claude writes to Drive. Points and confidant steps are applied once per date. */

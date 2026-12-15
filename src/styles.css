@@ -300,3 +300,7 @@ nav.scroll{scrollbar-width:none}nav.scroll::-webkit-scrollbar{display:none}
 .cf.cc .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .cf.cc .fix{margin-top:8px}
 .cf .atd{display:block;margin-top:6px}
+.sq.focus{border-left:6px solid var(--yel);padding-left:12px}
+.sqb{height:8px;background:#333;margin:4px 0 8px;transform:skew(-20deg)}.sqb i{display:block;height:100%;background:var(--red)}
+.sql li.nx{border-left-color:var(--yel)}.sql li.met .tx b{text-decoration:line-through}
+.nxs{display:block;margin-top:6px;font-size:14px;color:var(--yel)}.nxs .b{margin-left:6px}

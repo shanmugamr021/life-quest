@@ -1,6 +1,6 @@
 // The one record of everything: kept per Google account in this browser, and mirrored to Drive by sync/driveSync.ts.
 import { useSyncExternalStore } from 'react'
-import { CONFIDANTS, type Cast, kindInfo, seed, STATS, type AgendaItem, type Chapter, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type SleepDay, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
+import { CONFIDANTS, type Cast, type Rec as RecT, kindInfo, seed, STATS, type AgendaItem, type Chapter, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type SleepDay, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
 
 const KEY = (sub: string) => `life-quest-data-v1-${sub}`
 let sub = ''
@@ -275,7 +275,7 @@ export function removeChapter(id: string, chId: string) {
 }
 
 /** Bring in many records at once (Bookmory export, interview sheet, starter file). Your own reviews and chapter notes are kept. */
-export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: { id: string; mins?: number; time?: string; prio?: Routine['prio']; days?: number[]; target?: number }[]; cast?: Cast[] } = {}) {
+export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: { id: string; mins?: number; time?: string; prio?: Routine['prio']; days?: number[]; target?: number }[]; cast?: Cast[]; storyFocus?: string } = {}) {
   let added = 0, updated = 0
   const todo = { added: 0, updated: 0, merged: 0, patched: 0 }
   const cast = { added: 0, updated: 0 }
@@ -284,7 +284,8 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     for (const inp of recs) {
       const old = findRec(l.records, inp)
       if (old) {
-        for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters') && !(k === 'fixes')) (old as unknown as Record<string, unknown>)[k] = v
+        for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters') && !(k === 'fixes') && !(k === 'queue')) (old as unknown as Record<string, unknown>)[k] = v
+        if (inp.queue?.length) { old.queue ??= []; for (const q of inp.queue) if (!old.queue.some(x => x.id === q.id)) old.queue.push({ ...q }) }
         if (inp.fixes?.length) { old.fixes ??= []; for (const f of inp.fixes) if (!old.fixes.some(x => x.id === f.id)) old.fixes.push({ ...f }) }
         if (inp.kind === 'writing' && inp.chapters?.length) {
           old.chapters ??= []
@@ -300,6 +301,7 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     for (const o of extra.story ?? []) { const i = l.story.findIndex(x => x.id === o.id); if (i >= 0) l.story[i] = { ...l.story[i], ...o, done: l.story[i].done || o.done }; else { const b = l.story.findIndex(x => x.boss); b >= 0 && !o.boss ? l.story.splice(b, 0, o) : l.story.push(o) } }
     for (const a of extra.agenda ?? []) if (!l.agenda.some(x => x.date === a.date && x.title === a.title)) l.agenda.push({ ...a, id: a.id ?? uid() })
     if (extra.gym?.days.length) l.gym = { ...extra.gym, updatedAt: Date.now() }
+    if (extra.storyFocus && l.records.some(r => r.id === extra.storyFocus)) l.storyFocus = extra.storyFocus
     for (const c of extra.cast ?? []) {
       l.cast ??= []
       const o = l.cast.find(x => x.id === c.id)
@@ -331,6 +333,40 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
   last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '') + (extra.routines?.length || extra.patches?.length ? `, to-dos: ${todo.added} added, ${todo.updated + todo.patched} updated${todo.merged ? `, ${todo.merged} merged in` : ''}` : '') + (extra.cast?.length ? `, story cast: ${cast.added} added, ${cast.updated} updated` : '')
   persist(); emit()
   return { added, updated, todo, cast }
+}
+
+/** The story you are working on: the one you picked, else the first novel with scenes left. */
+export const focusStory = (l: Life): RecT | undefined => {
+  const ws = (l.records ?? []).filter(r => r.kind === 'writing' && r.queue?.length)
+  return ws.find(r => r.id === l.storyFocus) ?? ws.find(r => !r.short && r.queue!.some(q => !q.done))
+}
+/** The next scene of the story you are working on, with how far along its to-do is. */
+export function nextScene(l: Life) {
+  const rec = focusStory(l)
+  const q = rec?.queue ?? []
+  const item = q.find(x => !x.done)
+  return rec && item ? { rec, item, n: q.filter(x => x.done).length, of: q.length } : undefined
+}
+const isWriting = (r: Routine) => r.conf === 'write' && r.per !== 'once'
+export function setStoryFocus(id: string) {
+  const r = life.records?.find(x => x.id === id)
+  if (!r) return
+  change('record', `Story to-do: now working on ${r.title}`, l => { l.storyFocus = id }, { confidant: 'write' })
+}
+export function queueTick(recId: string, itemId: string, on: boolean) {
+  const r = life.records?.find(x => x.id === recId); const q = r?.queue?.find(x => x.id === itemId)
+  if (!r || !q) return
+  change('record', `${r.title}: ${on ? 'done' : 'not done'}: ${q.title}`, l => { const t = l.records!.find(x => x.id === recId)!.queue!.find(x => x.id === itemId)!; t.done = on ? today() : undefined }, { confidant: 'write', stat: on ? 'charm' : undefined })
+}
+export function queueAdd(recId: string, title: string) {
+  const r = life.records?.find(x => x.id === recId)
+  if (!r || !title.trim()) return
+  change('record', `${r.title}: added to the story to-do: ${title.trim().slice(0, 200)}`, l => { const t = l.records!.find(x => x.id === recId)!; (t.queue ??= []).push({ id: 'q-' + uid(), title: title.trim().slice(0, 200) }) }, { confidant: 'write' })
+}
+export function queueRemove(recId: string, itemId: string) {
+  const r = life.records?.find(x => x.id === recId); const q = r?.queue?.find(x => x.id === itemId)
+  if (!r || !q) return
+  change('record', `${r.title}: removed from the story to-do: ${q.title}`, l => { const t = l.records!.find(x => x.id === recId)!; t.queue = t.queue!.filter(x => x.id !== itemId) }, { confidant: 'write' })
 }
 
 /** The story a cast member belongs to, by record id or title. */
@@ -557,6 +593,14 @@ export function tickRoutine(id: string, date: string, on: boolean) {
   undoStack.push(JSON.stringify(life)); if (undoStack.length > 30) undoStack.shift()
   const next = structuredClone(life)
   tickInto(next, next.routines!.find(x => x.id === id)!, date, on)
+  if (isWriting(r)) {
+    // a story-writing session moves the story to-do on: ticking marks its next scene done, unticking takes that back
+    const rec = focusStory(next)
+    if (rec) {
+      if (on) { const q = rec.queue!.find(x => !x.done); if (q) { q.done = date; next.log.push({ id: uid(), at: new Date().toISOString(), kind: 'record', text: `${rec.title}: done: ${q.title}`, confidant: 'write' }) } }
+      else { const q = [...rec.queue!].reverse().find(x => x.done === date); if (q) q.done = undefined }
+    }
+  }
   next.updatedAt = Date.now(); life = next
   persist(); emit(); changeListeners.forEach(f => f())
 }

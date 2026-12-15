@@ -86,14 +86,15 @@ export function fromInterviews(text: string): In[] {
   }).filter(Boolean) as In[]
 }
 
-export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: TodoPatch[]; cast?: Cast[] }
+export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: TodoPatch[]; cast?: Cast[]; storyFocus?: string }
 /** A change to a to-do you already have, by its id: only the fields given change (title, ticks and the rest stay yours). */
 export interface TodoPatch { id: string; mins?: number; time?: string; prio?: Routine['prio']; days?: number[]; target?: number }
 export function fromStarter(text: string): Starter {
   const j = JSON.parse(text) as Starter
   if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda) && !Array.isArray(j.gym?.days) && !Array.isArray(j.routines) && !Array.isArray(j.cast))) throw new Error('This JSON has no records, story, agenda, gym plan, to-do list or story cast.')
   return {
-    records: (j.records ?? []).filter(r => r && typeof r.title === 'string' && typeof r.kind === 'string').slice(0, 2000),
+    records: (j.records ?? []).filter(r => r && typeof r.title === 'string' && typeof r.kind === 'string').slice(0, 2000)
+      .map(r => Array.isArray(r.queue) ? { ...r, queue: r.queue.filter(q => q && typeof q.id === 'string' && typeof q.title === 'string').slice(0, 300).map(q => ({ id: q.id.slice(0, 60), title: q.title.slice(0, 200), ...(typeof q.done === 'string' ? { done: q.done.slice(0, 10) } : {}) })) } : r),
     story: (j.story ?? []).filter(o => o && typeof o.id === 'string' && typeof o.title === 'string').map(o => ({ id: o.id, title: o.title, detail: String(o.detail ?? ''), when: o.when, done: Boolean(o.done), doneAt: o.doneAt, boss: Boolean(o.boss) })),
     agenda: (j.agenda ?? []).filter(a => a && typeof a.date === 'string' && typeof a.title === 'string').map(a => ({ date: a.date, time: String(a.time ?? 'Any time'), title: a.title, key: Boolean(a.key) })),
     gym: gymPlan(j.gym),
@@ -107,6 +108,7 @@ export function fromStarter(text: string): Starter {
       target: Number(r.target) >= 1 && Number(r.target) <= 31 ? Math.round(Number(r.target)) : undefined,
     })),
     cast: castList(j.cast),
+    storyFocus: typeof j.storyFocus === 'string' ? j.storyFocus.slice(0, 80) : undefined,
   }
 }
 

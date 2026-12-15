@@ -135,7 +135,7 @@ const VIEWS = [
   ['history', 'History', 'Every change, newest first.'],
 ] as const
 type View = typeof VIEWS[number][0]
-const readView = (): View => { const raw = location.hash.slice(1), h = raw === 'shorts' ? 'writing' : raw === 'confidants' ? 'areas' : raw; return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
+const readView = (): View => { const raw = location.hash.slice(1), h = raw === 'shorts' || raw === 'story-todo' ? 'writing' : raw === 'confidants' ? 'areas' : raw; return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
 
 /** One section at a time, picked from the nav or the home deck; the address (#todo, #gym…) keeps your place. */
 function useView() {
