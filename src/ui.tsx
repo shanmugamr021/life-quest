@@ -13,7 +13,7 @@ export function CountUp({ n, suffix = '', className }: { n: number; suffix?: str
     const a = from.current, t0 = performance.now(), dur = Math.min(900, 300 + Math.abs(n - a) * 25)
     let id = 0
     const step = (t: number) => {
-      const p = Math.min(1, (t - t0) / dur), x = Math.round(a + (n - a) * (1 - Math.pow(1 - p, 3)))
+      const p = Math.max(0, Math.min(1, (t - t0) / dur)), x = Math.round(a + (n - a) * (1 - Math.pow(1 - p, 3)))
       from.current = x; setV(x)
       if (p < 1) id = requestAnimationFrame(step)
     }
@@ -63,20 +63,20 @@ export function SectionHead({ title, sub, figs = [], side }: { title: string; su
 
 /** A five-point radar: each stat's rank (with points toward the next) out of 5. */
 export function Radar({ axes }: { axes: { name: string; v: number }[] }) {
-  const R = 100, cx = 150, cy = 140
+  const R = 112, cx = 150, cy = 138
   const pt = (i: number, f: number) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length
     return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f] as const
   }
   const poly = (f: (i: number) => number) => axes.map((_, i) => pt(i, f(i)).join(',')).join(' ')
   return (
-    <svg className="radar" viewBox="-40 0 380 280" role="img" aria-label={axes.map(a => `${a.name} ${a.v.toFixed(1)} of 5`).join(', ')}>
+    <svg className="radar" viewBox="-34 0 368 276" role="img" aria-label={axes.map(a => `${a.name} ${a.v.toFixed(1)} of 5`).join(', ')}>
       {[1, 2, 3, 4, 5].map(k => <polygon key={k} className="rg" points={poly(() => k / 5)} />)}
       {axes.map((_, i) => { const [x, y] = pt(i, 1); return <line key={i} className="ra" x1={cx} y1={cy} x2={x} y2={y} /> })}
       <polygon className="rp" points={poly(i => Math.max(0.04, axes[i].v / 5))} />
       {axes.map((a, i) => { const [x, y] = pt(i, Math.max(0.04, a.v / 5)); return <circle key={a.name} className="rd" cx={x} cy={y} r="5" /> })}
       {axes.map((a, i) => {
-        const [x, y] = pt(i, 1.2)
+        const [x, y] = pt(i, 1.17)
         return <text key={a.name} x={x} y={y} textAnchor={Math.abs(x - cx) < 10 ? 'middle' : x > cx ? 'start' : 'end'} dominantBaseline="middle">{a.name}</text>
       })}
     </svg>

@@ -311,9 +311,8 @@ function Stats() {
       <div className="wrap">
         <SectionHead title="Social stats" sub="Your five stats. 10 points ranks a stat up; rank 5 is the top."
           figs={[{ label: 'total rank', n: STATS.reduce((a, s) => a + life.stats[s.id].rank, 0), of: 25 }, { label: 'stats at max', n: STATS.filter(s => life.stats[s.id].rank >= 5).length, of: 5 }]} />
-        <div className="sgrid">
-        <div className="radarbox tilt"><Radar axes={STATS.map(s => ({ name: s.name, v: Math.min(5, life.stats[s.id].rank + (life.stats[s.id].rank >= 5 ? 0 : life.stats[s.id].pts / 10)) }))} /></div>
         <div className="stats">
+        <div className="radarbox tilt"><Radar axes={STATS.map(s => ({ name: s.name, v: Math.min(5, life.stats[s.id].rank + (life.stats[s.id].rank >= 5 ? 0 : life.stats[s.id].pts / 10)) }))} /></div>
           {STATS.map(s => { const v = life.stats[s.id]; return (
             <div className="st tilt rise" key={s.id}>
               <h3>{s.name}</h3>
@@ -324,7 +323,6 @@ function Stats() {
               <div className="src">{s.src}</div>
               <div className="row"><button className="b" onClick={() => statPoint(s.id, 1)}>+1 point</button><button className="b g" aria-label={`Remove a point from ${s.name}`} onClick={() => statPoint(s.id, -1)}>−1</button></div>
             </div>) })}
-        </div>
         </div>
         <p className="small">Starting ranks are a first guess.</p>
       </div>

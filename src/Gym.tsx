@@ -34,7 +34,6 @@ export function Gym() {
         ) : (<>
           <div className="gstat">
             <div><CountUp className="big" n={done.length} /><b>sessions logged</b></div>
-            <div><span className="big">{thisWeek}/{days.length}</span><b>this week</b></div>
             <div><CountUp className="big" n={streak} /><b>{streak === 1 ? 'week' : 'weeks'} with 3 or more</b></div>
             {next && <div className="nx"><b>Next up{plan?.time ? ` at ${plan.time}` : ''}</b><span>{next.name} · {next.focus}</span>{skipped && <span className="small">Skipped today, so this moves to tomorrow.</span>}</div>}
           </div>
