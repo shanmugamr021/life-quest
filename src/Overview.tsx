@@ -1,6 +1,7 @@
 // The master dashboard: every tracker and every channel in one view.
 import { CONFIDANTS, KINDS, type RecKind } from './data'
 import { useLife } from './store'
+import { storyWords } from './Records'
 
 const daysAgo = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)
 
@@ -15,7 +16,7 @@ export function Overview({ go }: { go: (k: RecKind) => void }) {
   })
   const line = (t: (typeof tiles)[number]) => {
     switch (t.k.id) {
-      case 'writing': { const ch = recs.filter(r => r.kind === 'writing').reduce((a, r) => a + (r.chapters?.length ?? 0), 0); return `${t.active.length} in progress · ${ch} chapters · ${t.done} submitted` }
+      case 'writing': { const ch = recs.filter(r => r.kind === 'writing').reduce((a, r) => a + (r.chapters?.length ?? 0), 0); const w = recs.filter(r => r.kind === 'writing').reduce((a, r) => a + storyWords(r), 0); return `${t.active.length} in progress · ${ch} chapters · ${w.toLocaleString()} words · ${t.done} submitted` }
       case 'book': return `${t.done} finished · ${t.active.length} reading · ${t.total - t.done - t.active.length} to read`
       case 'interview': return `${t.done} attended · ${t.active.length} coming up`
       case 'project': return `${t.active.length} active · ${t.done} shipped`

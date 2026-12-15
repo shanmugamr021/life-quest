@@ -206,7 +206,7 @@ function Manuscript({ rec }: { rec: Rec }) {
   return (
     <div className="chs ms">
       <h3>Chapters</h3>
-      <p className="small">{chs.length} chapters · {storyWords(rec).toLocaleString()} words{rec.total ? ` · ${chs.length} of ${rec.total} planned` : ''}</p>
+      <p className="small">{chs.length} chapters · {storyWords(rec).toLocaleString()} words{rec.total ? ` · ${chs.length} of ${rec.total} planned` : ''} · {rec.status} · updated {new Date(rec.updatedAt).toLocaleDateString()}</p>
       <ol>
         {chs.map(c => (
           <li key={c.id}>
