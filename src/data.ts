@@ -1,0 +1,94 @@
+// Fixed game data and the starting record. Ranks are a first guess; change them in the app.
+
+export type StatId = 'knowledge' | 'guts' | 'proficiency' | 'kindness' | 'charm'
+
+export const STATS: { id: StatId; name: string; ranks: string[]; src: string }[] = [
+  { id: 'knowledge', name: 'Knowledge', ranks: ['Oblivious', 'Learned', 'Scholarly', 'Encyclopedic', 'Erudite'], src: 'Scaler DSA and SQL, Tamil and English reading' },
+  { id: 'guts', name: 'Guts', ranks: ['Milquetoast', 'Bold', 'Staunch', 'Dauntless', 'Lionhearted'], src: 'Gym split at 7 AM, 5K under 50 minutes' },
+  { id: 'proficiency', name: 'Proficiency', ranks: ['Bumbling', 'Decent', 'Skilled', 'Masterful', 'Transcendent'], src: 'Day job, interviews, Interview Quest' },
+  { id: 'kindness', name: 'Kindness', ranks: ['Inoffensive', 'Considerate', 'Empathetic', 'Selfless', 'Angelic'], src: 'Family time, nightly bedtime stories' },
+  { id: 'charm', name: 'Charm', ranks: ['Existent', 'Head-turning', 'Suave', 'Charismatic', 'Debonair'], src: 'Meeting people, story writing and contests' },
+]
+
+export const CONFIDANTS: { id: string; name: string; arcana: string }[] = [
+  { id: 'job', name: 'Job search', arcana: 'Fool' },
+  { id: 'work', name: 'Work', arcana: 'Magician' },
+  { id: 'prep', name: 'Interview Quest app', arcana: 'Chariot' },
+  { id: 'scaler', name: 'Scaler course', arcana: 'Hermit' },
+  { id: 'gym', name: 'Gym', arcana: 'Strength' },
+  { id: 'run', name: 'Marathon', arcana: 'Temperance' },
+  { id: 'lit', name: 'Tamil literature', arcana: 'Priestess' },
+  { id: 'write', name: 'Story writing', arcana: 'Star' },
+  { id: 'contest', name: 'Story contests', arcana: 'Sun' },
+  { id: 'bed', name: 'Bedtime stories', arcana: 'Empress' },
+  { id: 'self', name: 'Self-care', arcana: 'Moon' },
+  { id: 'social', name: 'Socialize', arcana: 'Lovers' },
+  { id: 'money', name: 'Money', arcana: 'Hierophant' },
+  { id: 'anime', name: 'Movies and anime', arcana: 'Devil' },
+  { id: 'game', name: 'Gaming', arcana: 'Tower' },
+]
+
+export interface Objective { id: string; title: string; detail: string; when?: string; done: boolean; doneAt?: string; boss?: boolean }
+export interface AgendaItem { id: string; date: string; time: string; title: string; key?: boolean }
+export type EntryKind = 'log' | 'stat' | 'confidant' | 'story' | 'agenda' | 'journal' | 'record' | 'system'
+
+/** Trackers: every book, watch, game, interview, event, project and certification is one record. */
+export type RecKind = 'book' | 'watch' | 'game' | 'interview' | 'event' | 'project' | 'cert'
+export interface KindInfo { id: RecKind; name: string; one: string; conf: string; stat: StatId; sub: string; statuses: string[]; done: string[]; active: string[]; unit?: string }
+export const KINDS: KindInfo[] = [
+  { id: 'book', name: 'Books', one: 'book', conf: 'lit', stat: 'knowledge', sub: 'Author', statuses: ['to read', 'reading', 'finished', 'dropped'], done: ['finished'], active: ['reading'], unit: 'pages' },
+  { id: 'watch', name: 'Watched', one: 'movie or show', conf: 'anime', stat: 'kindness', sub: 'Movie, anime or series', statuses: ['to watch', 'watching', 'watched', 'dropped'], done: ['watched'], active: ['watching'], unit: 'episodes' },
+  { id: 'game', name: 'Games', one: 'game', conf: 'game', stat: 'guts', sub: 'Platform', statuses: ['to play', 'playing', 'played', 'finished', 'platinum', 'dropped'], done: ['played', 'finished', 'platinum'], active: ['playing'], unit: '% done' },
+  { id: 'interview', name: 'Interviews', one: 'interview', conf: 'job', stat: 'proficiency', sub: 'Role and round', statuses: ['to schedule', 'scheduled', 'attended', 'awaiting result', 'cleared', 'offer', 'rejected', 'cancelled'], done: ['attended', 'awaiting result', 'cleared', 'offer', 'rejected'], active: ['scheduled', 'to schedule'] },
+  { id: 'event', name: 'Events', one: 'event', conf: 'social', stat: 'charm', sub: 'Place', statuses: ['planned', 'attended', 'missed'], done: ['attended'], active: ['planned'] },
+  { id: 'project', name: 'Projects', one: 'project', conf: 'work', stat: 'proficiency', sub: 'Stack', statuses: ['idea', 'active', 'paused', 'shipped'], done: ['shipped'], active: ['active'], unit: '% done' },
+  { id: 'cert', name: 'Certifications', one: 'certification', conf: 'scaler', stat: 'knowledge', sub: 'Issuer', statuses: ['planned', 'preparing', 'earned'], done: ['earned'], active: ['preparing'] },
+]
+export const kindInfo = (k: RecKind) => KINDS.find(x => x.id === k)!
+export interface Chapter { id: string; title: string; note?: string; at: string }
+export interface Rec {
+  id: string; kind: RecKind; title: string; sub?: string; status: string
+  /** Main date: finished, attended or earned. YYYY-MM-DD. */ date?: string
+  start?: string; rating?: number; review?: string; notes?: string
+  progress?: number; total?: number; chapters?: Chapter[]; tags?: string; updatedAt: number
+}
+export interface Entry { id: string; at: string; kind: EntryKind; text: string; stat?: StatId; confidant?: string; minutes?: number; note?: string }
+
+export interface Life {
+  v: 1
+  updatedAt: number
+  stats: Record<StatId, { rank: number; pts: number }>
+  conf: Record<string, number>
+  story: Objective[]
+  agenda: AgendaItem[]
+  log: Entry[]
+  records?: Rec[]
+  journal?: { fileId: string; name: string; applied: string[] }
+}
+
+/** One day of the journal file Claude writes to Drive. Points and confidant steps are applied once per date. */
+export interface JournalDay {
+  date: string
+  summary?: string
+  items?: { area?: string; text: string }[]
+  points?: { stat: StatId; n?: number; why?: string }[]
+  confidants?: { id: string; step?: number; why?: string }[]
+  /** Tracker records to add or update, matched by kind and title (and date for interviews and events). */
+  records?: (Partial<Rec> & { kind: RecKind; title: string; chapter?: { title: string; note?: string } })[]
+}
+
+export const seed = (): Life => ({
+  v: 1,
+  updatedAt: 0,
+  stats: {
+    knowledge: { rank: 3, pts: 4 }, guts: { rank: 2, pts: 3 }, proficiency: { rank: 3, pts: 5 },
+    kindness: { rank: 3, pts: 6 }, charm: { rank: 2, pts: 2 },
+  },
+  conf: { job: 3, work: 4, prep: 3, scaler: 1, gym: 1, run: 2, lit: 5, write: 3, contest: 2, bed: 4, self: 1, social: 1, money: 1, anime: 2, game: 4 },
+  story: [
+    { id: 'pick', title: 'Choose the offer and give notice', detail: 'The final boss', done: false, boss: true },
+  ],
+  agenda: [],
+  records: [],
+  log: [],
+})

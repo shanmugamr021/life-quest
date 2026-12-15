@@ -1,0 +1,286 @@
+// The one record of everything: kept per Google account in this browser, and mirrored to Drive by sync/driveSync.ts.
+import { useSyncExternalStore } from 'react'
+import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
+
+const KEY = (sub: string) => `life-quest-data-v1-${sub}`
+let sub = ''
+let life: Life = seed()
+let undoStack: string[] = []
+const listeners = new Set<() => void>()
+const changeListeners = new Set<() => void>()
+const emit = () => listeners.forEach(l => l())
+
+export const useLife = () => useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb) }, () => life)
+export const canUndo = () => undoStack.length > 0
+/** Called after every change the player makes (Drive sync listens here). */
+export const onLifeChange = (fn: () => void) => { changeListeners.add(fn); return () => { changeListeners.delete(fn) } }
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+const persist = () => { try { localStorage.setItem(KEY(sub), JSON.stringify(life)) } catch { /* ignore */ } }
+
+export function loadForUser(id: string) {
+  sub = id
+  undoStack = []
+  try { const raw = localStorage.getItem(KEY(id)); life = raw ? normalise(JSON.parse(raw) as Life) : seed() } catch { life = seed() }
+  emit()
+}
+
+function normalise(l: Life): Life {
+  const s = seed()
+  return { ...s, ...l, stats: { ...s.stats, ...l.stats }, conf: { ...s.conf, ...l.conf }, log: l.log ?? [], records: l.records ?? [], story: l.story ?? s.story, agenda: l.agenda ?? s.agenda }
+}
+
+/** Every change goes through here: it records an entry in the activity log, saves, and tells Drive sync. */
+function change(kind: EntryKind, text: string, fn: (l: Life) => void, extra: Partial<Entry> = {}) {
+  undoStack.push(JSON.stringify(life))
+  if (undoStack.length > 30) undoStack.shift()
+  const next = structuredClone(life)
+  fn(next)
+  next.log.push({ id: uid(), at: new Date().toISOString(), kind, text, ...extra })
+  next.updatedAt = Date.now()
+  life = next
+  persist(); emit(); changeListeners.forEach(f => f())
+}
+
+export function undo() {
+  const prev = undoStack.pop()
+  if (!prev) return
+  const before = JSON.parse(prev) as Life
+  life = { ...before, updatedAt: Date.now(), log: [...before.log, { id: uid(), at: new Date().toISOString(), kind: 'system', text: 'Undid the last change' }] }
+  persist(); emit(); changeListeners.forEach(f => f())
+}
+
+const statName = (id: StatId) => STATS.find(s => s.id === id)?.name ?? id
+const confName = (id: string) => CONFIDANTS.find(c => c.id === id)?.name ?? id
+
+function bump(l: Life, id: StatId, dir: 1 | -1) {
+  const v = l.stats[id]
+  if (dir > 0) { if (v.rank >= 5) return; v.pts++; if (v.pts >= 10) { v.rank++; v.pts = 0 } }
+  else if (v.pts > 0) v.pts--
+  else if (v.rank > 1) { v.rank--; v.pts = 9 }
+}
+
+export function statPoint(id: StatId, dir: 1 | -1) {
+  const before = life.stats[id].rank
+  const probe = structuredClone(life)
+  bump(probe, id, dir)
+  const after = probe.stats[id].rank
+  const text = `${statName(id)} ${dir > 0 ? '+1' : '−1'} point` + (after !== before ? ` · rank ${before} → ${after}` : '')
+  change('stat', text, l => bump(l, id, dir), { stat: id })
+}
+
+export function confRank(id: string, dir: 1 | -1) {
+  const r = life.conf[id] ?? 1
+  const n = Math.min(10, Math.max(1, r + dir))
+  if (n === r) return
+  change('confidant', `${confName(id)} rank ${r} → ${n}`, l => { l.conf[id] = n }, { confidant: id })
+}
+
+export function toggleObjective(id: string, done: boolean) {
+  const o = life.story.find(x => x.id === id)
+  if (!o) return
+  change('story', `${done ? 'Cleared' : 'Reopened'}: ${o.title}`, l => {
+    const t = l.story.find(x => x.id === id)!
+    t.done = done; t.doneAt = done ? new Date().toISOString().slice(0, 10) : undefined
+  })
+}
+
+export function addObjective(title: string, detail: string, boss = false) {
+  const o: Objective = { id: uid(), title, detail, done: false, boss }
+  change('story', `New objective: ${title}`, l => { const i = l.story.findIndex(x => x.boss); i >= 0 && !boss ? l.story.splice(i, 0, o) : l.story.push(o) })
+}
+
+export function removeObjective(id: string) {
+  const o = life.story.find(x => x.id === id)
+  if (o) change('story', `Removed objective: ${o.title}`, l => { l.story = l.story.filter(x => x.id !== id) })
+}
+
+export function addAgenda(item: Omit<AgendaItem, 'id'>) {
+  change('agenda', `Added to calendar: ${item.date} ${item.time} ${item.title}`, l => { l.agenda.push({ ...item, id: uid() }) })
+}
+
+export function removeAgenda(id: string) {
+  const a = life.agenda.find(x => x.id === id)
+  if (a) change('agenda', `Removed from calendar: ${a.date} ${a.time} ${a.title}`, l => { l.agenda = l.agenda.filter(x => x.id !== id) })
+}
+
+/** A daily log entry: what you did, which stat it built, which confidant, how long and a note. +1 point to the stat. */
+export function logActivity(e: { text: string; stat: StatId; confidant?: string; minutes?: number; note?: string }) {
+  change('log', e.text.slice(0, 300), l => bump(l, e.stat, 1), { stat: e.stat, confidant: e.confidant || undefined, minutes: e.minutes || undefined, note: e.note?.slice(0, 1000) || undefined })
+}
+
+export function completion(l: Life) {
+  const s = STATS.reduce((a, x) => a + l.stats[x.id].rank, 0) / (STATS.length * 5)
+  const c = CONFIDANTS.reduce((a, x) => a + (l.conf[x.id] ?? 1), 0) / (CONFIDANTS.length * 10)
+  const o = l.story.length ? l.story.filter(x => x.done).length / l.story.length : 0
+  return Math.round(((s + c + o) / 3) * 100)
+}
+
+/** For Drive: the whole record as JSON. */
+export const lifeSnapshot = () => JSON.stringify(life, null, 1)
+
+/** The activity log as CSV, so it opens in Google Sheets. */
+export function logCsv() {
+  const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const rows = life.log.map(e => [e.at, e.kind, e.text, e.stat ? statName(e.stat) : '', e.confidant ? confName(e.confidant) : '', e.minutes ?? '', e.note ?? ''].map(q).join(','))
+  return ['When,Kind,What,Stat,Confidant,Minutes,Note', ...rows].join('\n')
+}
+
+/** Merge the Drive copy into ours: the newer record wins, and log entries from both are kept. */
+export function mergeLife(raw: string) {
+  let remote: Life
+  try { remote = normalise(JSON.parse(raw) as Life) } catch { return }
+  const base = remote.updatedAt > life.updatedAt ? remote : life
+  const seen = new Set<string>()
+  const log = [...life.log, ...remote.log].filter(e => (seen.has(e.id) ? false : (seen.add(e.id), true))).sort((a, b) => a.at.localeCompare(b.at))
+  const applied = [...new Set([...(life.journal?.applied ?? []), ...(remote.journal?.applied ?? [])])]
+  const j = base.journal ?? life.journal ?? remote.journal
+  const recs = new Map<string, Rec>()
+  for (const r of [...(life.records ?? []), ...(remote.records ?? [])]) { const o = recs.get(r.id); if (!o || r.updatedAt > o.updatedAt) recs.set(r.id, r) }
+  const removed = new Set(log.filter(e => e.kind === 'record' && e.note?.startsWith('removed:')).map(e => e.note!.slice(8)))
+  life = { ...base, log, records: [...recs.values()].filter(r => !removed.has(r.id)), journal: j ? { ...j, applied } : undefined }
+  persist(); emit()
+}
+
+export const getJournalFile = () => life.journal?.fileId ?? ''
+export function setJournalFile(fileId: string, name: string) {
+  change('journal', `Linked the journal file ${name}`, l => { l.journal = { fileId, name, applied: l.journal?.applied ?? [] } })
+}
+
+/** Apply each journal day once: its stat points and confidant steps, each recorded in the activity log. */
+export function applyJournal(days: JournalDay[]) {
+  const applied = new Set(life.journal?.applied ?? [])
+  const fresh = days.filter(d => !applied.has(d.date)).sort((a, b) => a.date.localeCompare(b.date))
+  if (!fresh.length || !life.journal) return
+  undoStack.push(JSON.stringify(life))
+  const next = structuredClone(life)
+  const at = new Date().toISOString()
+  for (const d of fresh) {
+    next.log.push({ id: uid(), at, kind: 'journal', text: `Journal ${d.date}: ${(d.summary ?? 'day recorded').slice(0, 300)}` })
+    for (const it of (d.items ?? []).slice(0, 40)) {
+      if (!it?.text) continue
+      const c = findConf(it.area)
+      next.log.push({ id: uid(), at: /^\d{4}-\d\d-\d\d$/.test(d.date) ? `${d.date}T12:00:00.000Z` : at, kind: 'journal', text: String(it.text).slice(0, 300), confidant: c, note: c ? undefined : it.area })
+    }
+    for (const r of (d.records ?? []).slice(0, 60)) upsertInto(next, r, at, `journal ${d.date}`)
+    for (const p of d.points ?? []) {
+      if (!STATS.some(s => s.id === p.stat)) continue
+      const n = Math.min(3, Math.max(1, Math.round(p.n ?? 1)))
+      for (let i = 0; i < n; i++) bump(next, p.stat, 1)
+      next.log.push({ id: uid(), at, kind: 'journal', text: `${statName(p.stat)} +${n} from journal ${d.date}${p.why ? `: ${String(p.why).slice(0, 200)}` : ''}`, stat: p.stat })
+    }
+    for (const c of d.confidants ?? []) {
+      if (!CONFIDANTS.some(x => x.id === c.id)) continue
+      const step = Math.min(1, Math.max(-1, Math.round(c.step ?? 1)))
+      const r = next.conf[c.id] ?? 1
+      next.conf[c.id] = Math.min(10, Math.max(1, r + step))
+      if (next.conf[c.id] !== r) next.log.push({ id: uid(), at, kind: 'journal', text: `${confName(c.id)} rank ${r} → ${next.conf[c.id]} from journal ${d.date}${c.why ? `: ${String(c.why).slice(0, 200)}` : ''}`, confidant: c.id })
+    }
+    next.journal!.applied.push(d.date)
+  }
+  next.updatedAt = Date.now()
+  life = next
+  persist(); emit(); changeListeners.forEach(f => f())
+}
+
+// ---------- Trackers ----------
+
+const findConf = (area?: string) => {
+  if (!area) return undefined
+  const a = area.toLowerCase()
+  return CONFIDANTS.find(c => c.id === a || c.name.toLowerCase() === a || c.name.toLowerCase().includes(a) || a.includes(c.name.toLowerCase()))?.id
+}
+const isDone = (k: RecKind, st: string) => kindInfo(k).done.includes(st)
+const recKey = (r: { kind: RecKind; title: string; date?: string }) => `${r.kind}|${r.title.trim().toLowerCase()}${r.kind === 'interview' || r.kind === 'event' ? '|' + (r.date ?? '') : ''}`
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
+/** Add or update one record inside a draft life. A record that becomes done earns +1 to its stat. */
+function upsertInto(l: Life, inp: Partial<Rec> & { kind: RecKind; title: string; chapter?: { title: string; note?: string } }, at: string, from: string) {
+  if (!inp.kind || !inp.title || !(['book', 'watch', 'game', 'interview', 'event', 'project', 'cert'] as string[]).includes(inp.kind)) return
+  const info = kindInfo(inp.kind)
+  l.records ??= []
+  const key = recKey(inp)
+  const old = l.records.find(r => (inp.id && r.id === inp.id) || recKey(r) === key)
+  const clean: Partial<Rec> = {}
+  for (const f of ['sub', 'status', 'date', 'start', 'review', 'notes', 'tags'] as const) if (typeof inp[f] === 'string') clean[f] = (inp[f] as string).slice(0, f === 'review' || f === 'notes' ? 4000 : 200)
+  for (const f of ['rating', 'progress', 'total'] as const) if (typeof inp[f] === 'number' && isFinite(inp[f] as number)) clean[f] = inp[f] as number
+  if (clean.rating !== undefined) clean.rating = Math.min(5, Math.max(0, clean.rating))
+  if (clean.status && !info.statuses.includes(clean.status)) delete clean.status
+  if (!old) {
+    const r: Rec = { id: inp.id ?? uid(), kind: inp.kind, title: inp.title.slice(0, 200), status: clean.status ?? info.statuses[0], ...clean, chapters: [], updatedAt: Date.now() }
+    if (inp.chapter?.title) r.chapters!.push({ id: uid(), title: inp.chapter.title.slice(0, 200), note: inp.chapter.note?.slice(0, 2000), at: r.date ?? at.slice(0, 10) })
+    l.records.push(r)
+    l.log.push({ id: uid(), at, kind: 'record', text: `${info.name}: added ${r.title} (${r.status})${from ? ` from ${from}` : ''}`, confidant: info.conf })
+    if (isDone(r.kind, r.status) && from.startsWith('journal')) { bump(l, info.stat, 1) }
+    return
+  }
+  const was = old.status
+  Object.assign(old, clean, { updatedAt: Date.now() })
+  if (inp.chapter?.title) { old.chapters ??= []; old.chapters.push({ id: uid(), title: inp.chapter.title.slice(0, 200), note: inp.chapter.note?.slice(0, 2000), at: at.slice(0, 10) }) }
+  const parts = [was !== old.status ? `${was} → ${old.status}` : '', inp.chapter?.title ? `chapter: ${inp.chapter.title}` : '', clean.progress !== undefined ? `progress ${old.progress}${old.total ? '/' + old.total : ''}` : ''].filter(Boolean)
+  l.log.push({ id: uid(), at, kind: 'record', text: `${info.name}: ${old.title}${parts.length ? ' · ' + parts.join(' · ') : ' updated'}${from ? ` from ${from}` : ''}`, confidant: info.conf })
+  if (!isDone(old.kind, was) && isDone(old.kind, old.status) && from.startsWith('journal')) bump(l, info.stat, 1)
+}
+
+/** Save a record from the app. Marking it done earns +1 to its stat. */
+export function saveRecord(r: Partial<Rec> & { kind: RecKind; title: string }) {
+  const info = kindInfo(r.kind)
+  const old = r.id ? life.records?.find(x => x.id === r.id) : undefined
+  const finishing = isDone(r.kind, r.status ?? '') && !(old && isDone(old.kind, old.status))
+  const text = old ? `${info.name}: ${r.title}${old.status !== r.status ? ` · ${old.status} → ${r.status}` : ' updated'}` : `${info.name}: added ${r.title} (${r.status})`
+  change('record', text + (finishing ? ` · ${STATS.find(s => s.id === info.stat)?.name} +1` : ''), l => {
+    l.records ??= []
+    const t = old && l.records.find(x => x.id === old.id)
+    if (t) Object.assign(t, r, { updatedAt: Date.now() })
+    else l.records.push({ chapters: [], ...r, id: r.id ?? uid(), status: r.status ?? info.statuses[0], updatedAt: Date.now() } as Rec)
+    if (finishing) bump(l, info.stat, 1)
+  }, { confidant: info.conf, stat: finishing ? info.stat : undefined })
+}
+
+export function removeRecord(id: string) {
+  const r = life.records?.find(x => x.id === id)
+  if (r) change('record', `${kindInfo(r.kind).name}: removed ${r.title}`, l => { l.records = (l.records ?? []).filter(x => x.id !== id) }, { note: 'removed:' + id })
+}
+
+/** A chapter or session note on a record, like a book chapter you just read. */
+export function addChapter(id: string, title: string, note: string, progress?: number) {
+  const r = life.records?.find(x => x.id === id)
+  if (!r) return
+  const info = kindInfo(r.kind)
+  change('record', `${r.title}: ${title}${progress !== undefined ? ` · now at ${progress}${r.total ? '/' + r.total : ''} ${info.unit ?? ''}`.trimEnd() : ''}`, l => {
+    const t = l.records!.find(x => x.id === id)!
+    t.chapters = [...(t.chapters ?? []), { id: uid(), title: title.slice(0, 200), note: note.slice(0, 2000) || undefined, at: today() }]
+    if (progress !== undefined) t.progress = progress
+    t.updatedAt = Date.now()
+  }, { confidant: info.conf, note: note.slice(0, 1000) || undefined })
+}
+
+export function removeChapter(id: string, chId: string) {
+  const r = life.records?.find(x => x.id === id)
+  const c = r?.chapters?.find(x => x.id === chId)
+  if (r && c) change('record', `${r.title}: removed note ${c.title}`, l => { const t = l.records!.find(x => x.id === id)!; t.chapters = (t.chapters ?? []).filter(x => x.id !== chId); t.updatedAt = Date.now() })
+}
+
+/** Bring in many records at once (Bookmory export, interview sheet, starter file). Your own reviews and chapter notes are kept. */
+export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[] } = {}) {
+  let added = 0, updated = 0
+  change('record', `Imported from ${source}`, l => {
+    l.records ??= []
+    for (const inp of recs) {
+      const key = recKey(inp)
+      const old = l.records.find(r => (inp.id && r.id === inp.id) || recKey(r) === key)
+      if (old) {
+        for (const [k, v] of Object.entries(inp)) if (v !== undefined && v !== '' && !(k === 'review' && old.review) && !(k === 'id') && !(k === 'chapters')) (old as unknown as Record<string, unknown>)[k] = v
+        old.updatedAt = Date.now(); updated++
+      } else {
+        l.records.push({ chapters: [], status: kindInfo(inp.kind).statuses[0], ...inp, id: inp.id ?? uid(), updatedAt: Date.now() } as Rec); added++
+      }
+    }
+    for (const o of extra.story ?? []) { const i = l.story.findIndex(x => x.id === o.id); if (i >= 0) l.story[i] = { ...l.story[i], ...o, done: l.story[i].done || o.done }; else { const b = l.story.findIndex(x => x.boss); b >= 0 && !o.boss ? l.story.splice(b, 0, o) : l.story.push(o) } }
+    for (const a of extra.agenda ?? []) if (!l.agenda.some(x => x.date === a.date && x.title === a.title)) l.agenda.push({ ...a, id: a.id ?? uid() })
+  })
+  const last = life.log[life.log.length - 1]
+  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '')
+  persist(); emit()
+  return { added, updated }
+}

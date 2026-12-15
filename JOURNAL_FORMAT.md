@@ -1,0 +1,40 @@
+# Journal file format
+
+One JSON file named `Life Quest journal` in Google Drive. Claude rewrites it once a day, adding the new day at the top and keeping earlier days.
+
+```json
+{
+  "v": 1,
+  "days": [
+    {
+      "date": "2026-12-16",
+      "summary": "An interview done, first gym day.",
+      "items": [
+        { "area": "Job search", "text": "Technical round at Acme" },
+        { "area": "Gym", "text": "Day 1: legs" }
+      ],
+      "points": [
+        { "stat": "proficiency", "n": 2, "why": "Interview at Acme" },
+        { "stat": "guts", "n": 1, "why": "Gym day 1" }
+      ],
+      "confidants": [
+        { "id": "job", "step": 1, "why": "Round cleared" }
+      ],
+      "records": [
+        { "kind": "interview", "title": "Acme", "sub": "Developer · Technical", "status": "awaiting result", "date": "2026-12-16" },
+        { "kind": "book", "title": "A novel", "status": "reading", "progress": 320, "chapter": { "title": "Chapter 40", "note": "What stayed with me" } },
+        { "kind": "watch", "title": "A series", "sub": "Anime", "status": "watched", "rating": 4.5, "review": "Short review" }
+      ]
+    }
+  ]
+}
+```
+
+- `stat`: one of `knowledge`, `guts`, `proficiency`, `kindness`, `charm`. `n` is 1 to 3.
+- `confidants[].id`: one of `job`, `work`, `prep`, `scaler`, `gym`, `run`, `lit`, `write`, `contest`, `bed`, `self`, `social`, `money`, `anime`, `game`. `step` is 1 or -1.
+- The app applies each `date` once, so rewriting a day does not double its points.
+- `items[].area`: a channel name or confidant id. Each item lands in that channel's activity on the master dashboard.
+- `records`: tracker records to add or update, matched by `kind` and `title` (and `date` for interviews and events).
+  - `kind`: `book`, `watch`, `game`, `interview`, `event`, `project` or `cert`.
+  - `status` must be one the app knows for that kind (see `KINDS` in `src/data.ts`). A record that becomes done (finished, watched, attended, earned, shipped) adds +1 to its stat.
+  - Optional: `sub`, `date`, `start`, `rating` (0 to 5), `review`, `notes`, `progress`, `total`, `tags`, and `chapter` (one chapter or episode note to append).

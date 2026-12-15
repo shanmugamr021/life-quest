@@ -1,0 +1,31 @@
+# Life Quest
+
+A Persona-style life tracker: a master dashboard across every area and channel, trackers (books with chapter notes and reviews, movies and anime, games, interviews, events, projects, certifications), five social stats, fifteen confidants, the job switch as the main story, a weekly calendar, a daily log and a full history of every change. React + Vite, no backend.
+
+- **Sign-in:** Google, the same way as Interview Quest (Google Identity Services token flow, `drive.file` scope only).
+- **Records:** saved to a **Life Quest** folder in your Google Drive:
+  - `life.json`: the whole record (stats, confidants, trackers, story, calendar, every log entry).
+  - `activity-log.csv`: every change and log entry, one row each; opens in Google Sheets.
+  - `Backups/life-YYYY-MM-DD.json`: one copy per day, never deleted.
+- **Import:** Trackers → Import takes a Bookmory CSV export, an interview sheet saved as CSV (Company, Role, Date and time, Round, Mode, Status, Next step) or a Life Quest starter JSON (`{ records, story, agenda }`). Importing again updates records and keeps your reviews and notes.
+- **Daily journal:** Claude writes a `Life Quest journal` JSON file to your Drive each night from your Claude Duet chats. Link it once in the app (Google's file picker); each new day's stat points and confidant steps are applied once and recorded in the history. Format: [JOURNAL_FORMAT.md](JOURNAL_FORMAT.md).
+
+## Run it
+
+```bash
+npm install
+npm run dev      # http://localhost:5173/life-quest/
+```
+
+## Deploy
+
+`.github/workflows/deploy.yml` builds and deploys to GitHub Pages on every push to `main`. It reads two repository variables (Settings → Secrets and variables → Actions → Variables):
+
+- `GOOGLE_CLIENT_ID`: the same OAuth client ID as Interview Quest. Its authorised JavaScript origin `https://shanmugamr021.github.io` already covers this site.
+- `GOOGLE_API_KEY`: a browser API key from the same Google Cloud project with the **Google Picker API** enabled (only needed to link the journal). Restrict it to `https://shanmugamr021.github.io/*`.
+
+Both are public by design. If they are missing, the app asks for them once and keeps them in the browser.
+
+## Privacy
+
+No personal data lives in this repo: everything you record stays in your own browser and your own Google Drive.
