@@ -24,6 +24,8 @@ function Login() {
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState('')
   const clientId = getClientId()
+  const [waiting, setWaiting] = useState('')
+  useEffect(() => { const d = pendingImport(); if (d) decodeImport(d).then(t => setWaiting(describeImport(t))).catch(() => setWaiting('a file')) }, [])
   async function go() {
     setBusy(true); setError('')
     try { await signInWithGoogle() } catch (e) { setError((e as Error).message) }
@@ -34,6 +36,7 @@ function Login() {
       <div className="login-card">
         <h1>Life Quest</h1>
         <p>Your 100% completion walkthrough. Sign in with Google: your records are saved to a Life Quest folder in your Google Drive, so they follow you to every device.</p>
+        {waiting && <p className="linkimp">An import is waiting: {waiting}. Sign in, then press Import.</p>}
         {clientId ? (
           <>
             <button className="b" disabled={busy} onClick={go}>{busy ? 'Waiting for Google…' : 'Sign in with Google'}</button>
