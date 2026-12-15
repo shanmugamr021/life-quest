@@ -2,12 +2,14 @@
 // Tick a day when you do it; meeting the target earns its stat +1.
 import { useState } from 'react'
 import { CONF_STAT, CONFIDANTS, STATS, type Per, type Routine, type StatId } from './data'
-import { period, removeRoutine, routineCount, routineDays, saveRoutine, tickRoutine, today, useLife } from './store'
+import { bedDate, logSleep, nextDay, period, postponeRoutine, removeRoutine, routineCount, routineDays, saveRoutine, skipRoutine, sleptMinutes, tickRoutine, today, useLife } from './store'
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const SPAN: Record<Per, string> = { day: 'today', week: 'this week', month: 'this month', once: '' }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "6:05 AM" for "06:05". */
+export const clock = (t: string) => { const h = +t.slice(0, 2), m = t.slice(3, 5); return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}` }
 /** "Wed 16 Dec" for a YYYY-MM-DD date. */
 export const dueLabel = (d: string) => { const x = new Date(d + 'T00:00:00'); return `${DN[(x.getDay() + 6) % 7]} ${x.getDate()} ${MON[x.getMonth()]}` }
 
@@ -23,7 +25,7 @@ export function Todo() {
     const done = routineDays(life, r)
     const left = Math.max(0, r.target - n)
     const daysLeft = r.per === 'day' ? 1 : Math.round((new Date(period(r.per, t).to + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 864e5)
-    return { r, n, done, met: n >= r.target, today: done.has(t), behind: left > daysLeft }
+    return { r, n, done, met: n >= r.target, today: done.has(t), skip: !!r.skipped?.includes(t), behind: left > daysLeft }
   }).sort((a, b) => Number(a.met) - Number(b.met) || Number(a.today) - Number(b.today))
   const once = list.filter(r => r.per === 'once').map(r => {
     const done = [...routineDays(life, r)].sort()
@@ -35,18 +37,22 @@ export function Todo() {
     <section className="band todo" id="todo">
       <div className="wrap">
         <h2>To-do</h2>
+        <Sleep />
         {list.length ? <p className="small">{rows.length ? `${met} of ${rows.length} targets met. ` : ''}{once.length ? `${open} one-time ${open === 1 ? 'to-do' : 'to-dos'} left. ` : ''}Tick a day when you've done it; tap a past day to fix it.</p>
           : <p className="small">No to-do items yet. Import your Life Quest starter file under Trackers, or add one here.</p>}
         <ul className="tdl">
-          {rows.map(({ r, n, done, met, today: did, behind }) => (
-            <li key={r.id} className={met ? 'met' : behind ? 'late' : ''}>
+          {rows.map(({ r, n, done, met, today: did, skip, behind }) => (
+            <li key={r.id} className={met ? 'met' : skip ? 'skip' : behind ? 'late' : ''}>
               <button className={`tk ${did ? 'on' : ''}`} aria-pressed={did} aria-label={`${r.title} done today`} onClick={() => tickRoutine(r.id, t, !did)}>{did ? '✓' : ''}</button>
               <div className="tx">
                 <b>{r.title}</b>
-                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time ? ` · ${r.time}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ` · ${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : ''}{behind ? ' · behind' : ''}</span>
+                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time ? ` · ${r.time}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ` · ${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : ''}{skip ? (r.auto === 'workout' ? ' · skipped today, this workout moves to tomorrow' : ' · skipped today') : behind ? ' · behind' : ''}</span>
                 <div className="wk">{days.map((d, i) => <button key={d} disabled={d > t} className={done.has(d) ? 'on' : ''} aria-pressed={done.has(d)} aria-label={`${r.title} ${DN[i]} ${d}`} onClick={() => tickRoutine(r.id, d, !r.done.includes(d))}>{DN[i][0]}</button>)}</div>
               </div>
-              <button className="b g sm" onClick={() => setEdit(r)}>Edit</button>
+              <div className="acts">
+                {!did && <button className="b g sm" aria-pressed={skip} onClick={() => skipRoutine(r.id, t, !skip)}>{skip ? 'Undo skip' : 'Skip today'}</button>}
+                <button className="b g sm" onClick={() => setEdit(r)}>Edit</button>
+              </div>
             </li>))}
         </ul>
         {once.length > 0 && <>
@@ -59,13 +65,43 @@ export function Todo() {
                   <b>{r.title}</b>
                   <span className="small">{doneOn ? `Done ${dueLabel(doneOn)}` : r.due ? `Due ${dueLabel(r.due)}` : 'No date'}{r.time ? ` · ${r.time}` : ''}{late ? ' · overdue' : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}</span>
                 </div>
-                <button className="b g sm" onClick={() => setEdit(r)}>Edit</button>
+                <div className="acts">
+                  {!doneOn && r.due !== nextDay(t) && <button className="b g sm" aria-label={`Move ${r.title} to tomorrow`} onClick={() => postponeRoutine(r.id)}>Tomorrow</button>}
+                  <button className="b g sm" onClick={() => setEdit(r)}>Edit</button>
+                </div>
               </li>))}
           </ul>
         </>}
         {edit ? <RoutineForm r={edit === 'new' ? undefined : edit} close={() => setEdit(null)} /> : <button className="b" onClick={() => setEdit('new')}>Add a to-do</button>}
       </div>
     </section>
+  )
+}
+
+/** Two buttons for the day: when you got up and when you went to bed, with last night's sleep. */
+function Sleep() {
+  const life = useLife()
+  const t = today()
+  const wake = life.sleep?.[t]?.wake
+  const bed = life.sleep?.[bedDate()]?.bed
+  const slept = sleptMinutes(life, t)
+  const [fix, setFix] = useState(false)
+  const [date, setDate] = useState(t)
+  const [w, setW] = useState('')
+  const [b, setB] = useState('')
+  return (
+    <div className="sleep">
+      {wake ? <span className="tag">Up at {clock(wake)}</span> : <button className="b" onClick={() => logSleep('wake')}>I'm up</button>}
+      {bed ? <span className="tag">Bed at {clock(bed)}</span> : <button className="b blk" onClick={() => logSleep('bed')}>Going to bed</button>}
+      {slept !== null && <span className="small">Slept {Math.floor(slept / 60)}h {slept % 60}m last night</span>}
+      <button className="b g sm" aria-expanded={fix} onClick={() => { setFix(!fix); setDate(t); setW(life.sleep?.[t]?.wake ?? ''); setB(life.sleep?.[t]?.bed ?? '') }}>Fix a time</button>
+      {fix && <form className="row fix" onSubmit={e => { e.preventDefault(); if (w) logSleep('wake', { date, time: w }); if (b) logSleep('bed', { date, time: b }); setFix(false) }}>
+        <label>Date <input type="date" value={date} onChange={e => { setDate(e.target.value); setW(life.sleep?.[e.target.value]?.wake ?? ''); setB(life.sleep?.[e.target.value]?.bed ?? '') }} /></label>
+        <label>Woke up <input type="time" value={w} onChange={e => setW(e.target.value)} /></label>
+        <label>Went to bed that night <input type="time" value={b} onChange={e => setB(e.target.value)} /></label>
+        <button className="b">Save</button>
+      </form>}
+    </div>
   )
 }
 

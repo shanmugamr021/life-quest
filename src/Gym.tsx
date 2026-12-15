@@ -1,7 +1,7 @@
 // The gym: your split, what's next, and a quick log for today's session (sets, reps and weight per exercise).
 import { useMemo, useState } from 'react'
 import type { GymDay } from './data'
-import { logWorkout, removeRecord, today, useLife, type SetLog } from './store'
+import { gymNextIndex, logWorkout, removeRecord, today, useLife, type SetLog } from './store'
 
 const dayOf = (iso: string) => new Date(iso + 'T00:00:00')
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
@@ -12,9 +12,8 @@ export function Gym() {
   const sessions = useMemo(() => (life.records ?? []).filter(r => r.kind === 'workout').sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')), [life.records])
   const done = sessions.filter(s => s.status === 'done')
   const days = plan?.days ?? []
-  const last = done[0]
-  const nextIdx = last ? (days.findIndex(d => `${d.name} · ${d.focus}` === last.title) + 1) % Math.max(days.length, 1) : 0
-  const next = days[nextIdx]
+  const next = days[gymNextIndex(life)]
+  const skipped = (life.routines ?? []).some(r => r.auto === 'workout' && r.skipped?.includes(today()))
   const [open, setOpen] = useState<string | null>(null)
   const thisWeek = done.filter(s => s.date && dayOf(s.date) >= weekStart()).length
   // Streak: weeks in a row (counting back from this one) with at least 3 sessions.
@@ -35,7 +34,7 @@ export function Gym() {
             <div><span className="big">{done.length}</span><b>sessions logged</b></div>
             <div><span className="big">{thisWeek}/{days.length}</span><b>this week</b></div>
             <div><span className="big">{streak}</span><b>{streak === 1 ? 'week' : 'weeks'} with 3 or more</b></div>
-            {next && <div className="nx"><b>Next up{plan?.time ? ` at ${plan.time}` : ''}</b><span>{next.name} · {next.focus}</span></div>}
+            {next && <div className="nx"><b>Next up{plan?.time ? ` at ${plan.time}` : ''}</b><span>{next.name} · {next.focus}</span>{skipped && <span className="small">Skipped today, so this moves to tomorrow.</span>}</div>}
           </div>
           <div className="gdays">
             {days.map(d => (

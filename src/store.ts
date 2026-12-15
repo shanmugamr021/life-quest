@@ -1,6 +1,6 @@
 // The one record of everything: kept per Google account in this browser, and mirrored to Drive by sync/driveSync.ts.
 import { useSyncExternalStore } from 'react'
-import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
+import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type GymDay, type GymPlan, type Per, type Routine, type SleepDay, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
 
 const KEY = (sub: string) => `life-quest-data-v1-${sub}`
 let sub = ''
@@ -142,7 +142,9 @@ export function mergeLife(raw: string) {
   for (const r of [...(life.routines ?? []), ...(remote.routines ?? [])]) { const o = rts.get(r.id); if (!o || r.updatedAt > o.updatedAt) rts.set(r.id, r) }
   const gone = new Set(log.filter(e => e.note?.startsWith('todo-removed:')).map(e => e.note!.slice(13)))
   const gym = (life.gym?.updatedAt ?? 0) >= (remote.gym?.updatedAt ?? 0) ? life.gym ?? remote.gym : remote.gym
-  life = { ...base, log, records: [...recs.values()].filter(r => !removed.has(r.id)), gym, routines: [...rts.values()].filter(r => !gone.has(r.id)), journal: j ? { ...j, applied } : undefined }
+  const sleep: Record<string, SleepDay> = { ...remote.sleep }
+  for (const [d, v] of Object.entries(life.sleep ?? {})) if (!sleep[d] || v.updatedAt >= sleep[d].updatedAt) sleep[d] = v
+  life = { ...base, log, records: [...recs.values()].filter(r => !removed.has(r.id)), gym, routines: [...rts.values()].filter(r => !gone.has(r.id)), sleep, journal: j ? { ...j, applied } : undefined }
   persist(); emit()
 }
 
@@ -357,6 +359,75 @@ export function routineDays(l: Life, r: Routine) {
   if (r.auto) for (const x of l.records ?? []) if (x.kind === r.auto && x.date && kindInfo(x.kind).done.includes(x.status)) days.add(x.date)
   return days
 }
+/** The day after a date. */
+export function nextDay(date: string) { const d = new Date(date + 'T00:00:00'); d.setDate(d.getDate() + 1); return ymd(d) }
+/** Skip a recurring to-do for a day (no penalty; gym's workout moves to the next day), or undo the skip. */
+export function skipRoutine(id: string, date: string, on: boolean) {
+  const r = life.routines?.find(x => x.id === id)
+  if (!r || r.per === 'once' || Boolean(r.skipped?.includes(date)) === on) return
+  change('confidant', on ? `To-do skipped: ${r.title} on ${date}${r.auto === 'workout' ? ', workout moves to tomorrow' : ''}` : `To-do skip undone: ${r.title} on ${date}`, l => {
+    const t = l.routines!.find(x => x.id === id)!
+    t.skipped = on ? [...new Set([...(t.skipped ?? []), date])].sort() : (t.skipped ?? []).filter(d => d !== date)
+    t.updatedAt = Date.now()
+  }, { confidant: r.conf })
+}
+/** Move a one-time to-do to another day (tomorrow unless a date is given). */
+export function postponeRoutine(id: string, to = nextDay(today())) {
+  const r = life.routines?.find(x => x.id === id)
+  if (!r || r.per !== 'once') return
+  change('confidant', `To-do moved: ${r.title} to ${to}`, l => { const t = l.routines!.find(x => x.id === id)!; t.due = to; t.updatedAt = Date.now() }, { confidant: r.conf })
+}
+
+/** The next gym day in your split: the one after your last logged session. Skipping a day leaves it next. */
+export function gymNextIndex(l: Life) {
+  const days = l.gym?.days ?? []
+  const last = (l.records ?? []).filter(r => r.kind === 'workout' && r.status === 'done').sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0]
+  return last ? (days.findIndex(d => `${d.name} · ${d.focus}` === last.title) + 1) % Math.max(days.length, 1) : 0
+}
+/** Which gym day falls on each date from today, when gym is a daily to-do: done today, skipped today, or the split in order. */
+export function gymAhead(l: Life, dates: string[]) {
+  const days = l.gym?.days ?? []
+  const rt = (l.routines ?? []).find(r => r.auto === 'workout')
+  const out = new Map<string, { title: string; note?: string }>()
+  if (!days.length || rt?.per !== 'day') return out
+  const t = today()
+  const doneToday = (l.records ?? []).find(r => r.kind === 'workout' && r.status === 'done' && r.date === t)
+  let i = gymNextIndex(l)
+  for (const d of dates.filter(x => x >= t).sort()) {
+    if (d === t && doneToday) { out.set(d, { title: doneToday.title, note: 'done' }); continue }
+    if (rt.skipped?.includes(d)) { out.set(d, { title: `${days[i].name} · ${days[i].focus}`, note: 'skipped, moves to the next day' }); continue }
+    out.set(d, { title: `${days[i].name} · ${days[i].focus}` }); i = (i + 1) % days.length
+  }
+  return out
+}
+
+// ---------- Wake-up and bedtime ----------
+
+const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+/** The date a bedtime belongs to: before 5 AM counts as the evening before. */
+export function bedDate(d = new Date()) { const x = new Date(d); if (x.getHours() < 5) x.setDate(x.getDate() - 1); return ymd(x) }
+/** Record a wake-up or bedtime: now, or a given HH:MM for a given date. */
+export function logSleep(which: 'wake' | 'bed', at?: { date: string; time: string }) {
+  const now = new Date()
+  const date = at?.date ?? (which === 'bed' ? bedDate(now) : ymd(now))
+  const time = at?.time ?? hm(now)
+  if (!/^\d\d:\d\d$/.test(time)) return
+  change('log', `${which === 'wake' ? 'Woke up' : 'Went to bed'} at ${time} on ${date}`, l => {
+    l.sleep ??= {}
+    l.sleep[date] = { ...l.sleep[date], [which]: time, updatedAt: Date.now() }
+  }, { confidant: 'self' })
+}
+/** Hours and minutes slept between one evening's bedtime and the next morning's wake-up. */
+export function sleptMinutes(l: Life, wakeDate: string) {
+  const prev = new Date(wakeDate + 'T00:00:00'); prev.setDate(prev.getDate() - 1)
+  const bed = l.sleep?.[ymd(prev)]?.bed, wake = l.sleep?.[wakeDate]?.wake
+  if (!bed || !wake) return null
+  const toMin = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3)
+  const b = toMin(bed), w = toMin(wake)
+  const m = b >= 12 * 60 ? 24 * 60 - b + w : w - b
+  return m > 0 && m < 20 * 60 ? m : null
+}
+
 export function routineCount(l: Life, r: Routine, date = today()) {
   const { from, to } = period(r.per, date)
   return [...routineDays(l, r)].filter(d => d >= from && d < to).length

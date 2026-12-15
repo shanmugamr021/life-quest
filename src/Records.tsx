@@ -54,7 +54,7 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
             </li>))}
         </ul>
         {rows.length > n && <button className="b g" onClick={() => setN(n + 30)}>Show more</button>}
-        <Importer />
+        <Importer kind={kind} />
       </div>
     </section>
   )
@@ -170,7 +170,15 @@ export function importText(text: string, name: string): string {
   } else return 'This file is not one I know: try a Bookmory export, a Netflix viewing activity CSV, a list with a Title column, an interview sheet CSV or a Life Quest starter file.'
 }
 
-function Importer() {
+const IMPORT_HELP: Partial<Record<RecKind, string>> = {
+  book: 'Books come from Bookmory: export a fresh CSV there (it saves to your Drive), then pick it here. Each import updates status, dates and ratings, adds new books, and keeps your reviews and chapter notes.',
+  watch: "Pick Netflix's viewing activity CSV, or any list with a Title column and any of Type (movie, anime, series), Status, Date, Rating, Platform.",
+  game: 'Pick any list with a Title column and any of Type (game), Status, Date, Rating, Platform.',
+  writing: 'Pick your story library JSON: every story comes in with its chapters in full, its status and word counts.',
+  interview: 'Pick your interview sheet saved as CSV.',
+}
+
+function Importer({ kind }: { kind: RecKind }) {
   const [msg, setMsg] = useState('')
   async function pick(file: File | undefined) {
     if (!file) return
@@ -181,7 +189,7 @@ function Importer() {
   return (
     <div className="imp">
       <h3>Import</h3>
-      <p className="small">Books come from Bookmory: export a fresh CSV there (it saves to your Drive), then pick it here. Each import updates status, dates and ratings, adds new books, and keeps your reviews and chapter notes. Movies, anime and games: pick Netflix's viewing activity CSV, or any list with a Title column and any of Type (movie, anime, series, game), Status, Date, Rating, Platform. It also takes your interview sheet saved as CSV, or a Life Quest starter file.</p>
+      <p className="small">{IMPORT_HELP[kind] ?? 'Pick a Life Quest starter file, or add entries one by one above.'} Re-importing updates what's here; nothing is doubled.</p>
       <label className="b g filebtn">Choose a file<input type="file" accept=".csv,.json,text/csv,application/json" onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
       <p className="small" role="status">{msg}</p>
     </div>

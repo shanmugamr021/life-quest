@@ -62,10 +62,12 @@ export interface GymPlan { days: GymDay[]; time?: string; start?: string; update
 /** A recurring goal on the to-do list: tick it on the days you do it. Meeting the target for the day, week or month earns +1 to its stat. */
 /** How often a to-do repeats; 'once' is a one-time to-do with an optional due date. */
 export type Per = 'day' | 'week' | 'month' | 'once'
-export interface Routine { id: string; title: string; conf: string; stat: StatId; per: Per; target: number; time?: string; due?: string; auto?: RecKind; done: string[]; updatedAt: number }
+export interface Routine { id: string; title: string; conf: string; stat: StatId; per: Per; target: number; time?: string; due?: string; auto?: RecKind; done: string[]; skipped?: string[]; updatedAt: number }
 /** Which stat a channel's to-do feeds, unless you pick another. */
 export const CONF_STAT: Record<string, StatId> = { job: 'proficiency', work: 'proficiency', prep: 'proficiency', money: 'proficiency', scaler: 'knowledge', lit: 'knowledge', gym: 'guts', run: 'guts', game: 'guts', write: 'charm', contest: 'charm', social: 'charm', bed: 'kindness', self: 'kindness', anime: 'kindness' }
 export interface Entry { id: string; at: string; kind: EntryKind; text: string; stat?: StatId; confidant?: string; minutes?: number; note?: string }
+
+export interface SleepDay { wake?: string; bed?: string; updatedAt: number }
 
 export interface Life {
   v: 1
@@ -78,6 +80,8 @@ export interface Life {
   records?: Rec[]
   gym?: GymPlan
   routines?: Routine[]
+  /** Wake-up and bedtime by date (HH:MM, 24-hour). A bedtime after midnight belongs to the evening before. */
+  sleep?: Record<string, SleepDay>
   journal?: { fileId: string; name: string; applied: string[] }
 }
 

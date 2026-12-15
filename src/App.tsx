@@ -6,7 +6,7 @@ import { Todo } from './Todo'
 import { Overview } from './Overview'
 import { importText, Records } from './Records'
 import { clearImport, decodeImport, describeImport, pendingImport } from './linkImport'
-import { addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
+import { gymAhead, addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
 import { folderUrl, isSyncing, resumeSync, useSyncState } from './sync/driveSync'
 import { getApiKey, linkJournal, refreshJournal, setApiKey, useJournal } from './sync/journal'
 
@@ -237,16 +237,20 @@ function Calendar({ now }: { now: Date }) {
   const [title, setTitle] = useState('')
   const [key, setKey] = useState(false)
   const add = (e: FormEvent) => { e.preventDefault(); if (title.trim() && date) { addAgenda({ date, time: time.trim() || 'Any time', title: title.trim(), key }); setTitle(''); setTime(''); setKey(false) } }
-  const later = life.agenda.filter(a => a.date > days[6]).sort((a, b) => a.date.localeCompare(b.date))
+  const gym = gymAhead(life, days)
+  // When gym is a daily to-do, the calendar shows the split in order from today, so a skipped day pushes the rest along.
+  const shown = (d: string) => life.agenda.filter(a => a.date === d && !(gym.size && d >= today && /^Gym:/.test(a.title)))
+  const later = life.agenda.filter(a => a.date > days[6] && !(gym.size && /^Gym:/.test(a.title))).sort((a, b) => a.date.localeCompare(b.date))
   return (
     <section className="band" id="calendar">
       <div className="wrap">
         <h2>This week</h2>
         <div className="week">
-          {days.map(d => { const dt = parseDay(d); const evs = life.agenda.filter(a => a.date === d); return (
+          {days.map(d => { const dt = parseDay(d); const evs = shown(d); const g = gym.get(d); return (
             <div key={d} className={`day ${d === today ? 'today' : ''} ${d < today ? 'past' : ''}`}>
               <div className="hd"><b>{dt.getMonth() + 1}/{dt.getDate()}</b><span>{DN[dt.getDay()]}</span></div>
-              {evs.map(a => <div key={a.id} className={`ev ${a.key ? 'k' : ''}`}><time>{a.time}</time>{a.title}<button className="x sm" aria-label={`Remove ${a.title}`} onClick={() => removeAgenda(a.id)}>×</button></div>)}
+              {g && <div className="ev"><time>{life.gym?.time ?? 'Gym'}</time><span>Gym: {g.title}{g.note ? ` (${g.note})` : ''}</span></div>}
+              {evs.map(a => <div key={a.id} className={`ev ${a.key ? 'k' : ''}`}><time>{a.time}</time><span>{a.title}</span><button className="x sm" aria-label={`Remove ${a.title}`} onClick={() => removeAgenda(a.id)}>×</button></div>)}
             </div>) })}
         </div>
         {later.length > 0 && <p className="small">Later: {later.map(a => `${a.date} ${a.title}`).join(' · ')}</p>}
