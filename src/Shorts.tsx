@@ -6,7 +6,7 @@ import { useLife } from './store'
 import { SectionHead } from './ui'
 import { fmt, total } from './Writing'
 
-export function Shorts() {
+export function Shorts({ embed }: { embed?: boolean } = {}) {
   const life = useLife()
   const [open, setOpen] = useState<string | null>(null)
   const [edit, setEdit] = useState(false)
@@ -14,11 +14,10 @@ export function Shorts() {
     .sort((a, b) => (b.contest?.sent ?? b.contest?.deadline ?? '').localeCompare(a.contest?.sent ?? a.contest?.deadline ?? '') || a.title.localeCompare(b.title))
   const cur = list.find(r => r.id === open)
   const pick = (id: string | null) => { setOpen(id); setEdit(false); setTimeout(() => document.getElementById('short-open')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }
-  return (
-    <section className="band" id="shorts">
-      <div className="wrap">
-        <SectionHead title="Short stories" sub="Your short stories collection: where each one went, the result, and the full story."
-          figs={[{ label: 'stories', n: list.length }, { label: 'sent', n: list.filter(r => r.contest?.sent).length }, { label: 'awaiting result', n: list.filter(r => r.contest?.sent && !r.contest.result).length, tone: 'warn' }]} />
+  const figs = [{ label: 'stories', n: list.length }, { label: 'sent', n: list.filter(r => r.contest?.sent).length }, { label: 'awaiting result', n: list.filter(r => r.contest?.sent && !r.contest.result).length, tone: 'warn' as const }]
+  const body = <>
+        {embed ? <p className="small">{figs.map(f => `${f.n} ${f.label}`).join(' · ')}</p>
+          : <SectionHead title="Short stories" sub="Your short stories collection: where each one went, the result, and the full story." figs={figs} />}
         <div className="shelf">
           {list.map((r, i) => <Card key={r.id} r={r} i={i} on={open === r.id} onClick={() => pick(open === r.id ? null : r.id)} />)}
           <button className="sc ss add" onClick={() => pick('new')}><b>+ Add a short story</b><span className="scl">Title, contest, dates and the text</span></button>
@@ -43,7 +42,11 @@ export function Shorts() {
             <div className="row"><button className="b" onClick={() => setEdit(!edit)} aria-expanded={edit}>{edit ? 'Close editing' : 'Edit details, text and to-improve list'}</button></div>
             {edit && <Editor kind="writing" rec={cur} onDone={() => setEdit(false)} />}
           </article>)}
-      </div>
+  </>
+  if (embed) return <div id="shorts">{body}</div>
+  return (
+    <section className="band" id="shorts">
+      <div className="wrap">{body}</div>
     </section>
   )
 }

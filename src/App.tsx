@@ -1,4 +1,4 @@
-import { Shorts } from './Shorts'
+import { MyWriting } from './MyWriting'
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
 import { CONFIDANTS, KINDS, STATS, type Entry, type RecKind, type StatId } from './data'
@@ -122,7 +122,7 @@ const VIEWS = [
   ['todo', 'To-do', 'Daily, weekly and one-time goals, plus wake-up and bedtime.'],
   ['overview', 'Dashboard', 'Every area of life in one view.'],
   ['trackers', 'Trackers', 'Books, writing, movies and anime, games, interviews and more.'],
-  ['shorts', 'Short stories', 'Your short stories collection: contests, results and the full text.'],
+  ['writing', 'My writing', 'Novel writing chapter by chapter, and your short stories collection.'],
   ['gym', 'Gym', 'Your split, what is next, and today\'s session log.'],
   ['stats', 'Stats', 'Knowledge, Guts, Proficiency, Kindness and Charm.'],
   ['journal', 'Journal', 'The daily journal and what it added.'],
@@ -133,7 +133,7 @@ const VIEWS = [
   ['history', 'History', 'Every change, newest first.'],
 ] as const
 type View = typeof VIEWS[number][0]
-const readView = (): View => { const h = location.hash.slice(1); return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
+const readView = (): View => { const h = location.hash.slice(1) === 'shorts' ? 'writing' : location.hash.slice(1); return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
 
 /** One section at a time, picked from the nav or the home deck; the address (#todo, #gym…) keeps your place. */
 function useView() {
@@ -175,7 +175,7 @@ function Dashboard() {
   const view = useView()
   const [now, setNow] = useState(new Date())
   const [kind, setKind] = useState<RecKind>('book')
-  const goKind = (k: RecKind) => { if (k !== 'workout') setKind(k); goView(k === 'workout' ? 'gym' : 'trackers') }
+  const goKind = (k: RecKind) => { if (k !== 'workout' && k !== 'writing') setKind(k); goView(k === 'workout' ? 'gym' : k === 'writing' ? 'writing' : 'trackers') }
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t) }, [])
   const life = useLife()
   // On a phone the nav scrolls sideways: keep the open section's button in view.
@@ -194,7 +194,7 @@ function Dashboard() {
         {view === 'todo' && <Todo />}
         {view === 'overview' && <Overview go={goKind} />}
         {view === 'trackers' && <Records kind={kind} setKind={setKind} />}
-        {view === 'shorts' && <Shorts />}
+        {view === 'writing' && <MyWriting />}
         {view === 'gym' && <Gym />}
         {view === 'stats' && <Stats />}
         {view === 'journal' && <Journal />}
@@ -226,7 +226,7 @@ function Home({ now }: { now: Date }) {
     todo: rts.length ? `${dailyLeft} daily left today · ${onceLeft} one-time` : 'Import your starter file',
     overview: `${(life.records ?? []).length} records across ${KINDS.length} trackers`,
     trackers: `${(life.records ?? []).length} records`,
-    shorts: (() => { const sh = (life.records ?? []).filter(r => r.kind === 'writing' && r.short); return sh.length ? `${sh.length} stories · ${sh.filter(r => r.contest?.sent && !r.contest.result).length} awaiting result` : 'No short stories yet' })(),
+    writing: (() => { const w = (life.records ?? []).filter(r => r.kind === 'writing'); const sh = w.filter(r => r.short).length; return w.length ? `${w.length - sh} novels and long stories · ${sh} short stories` : 'No stories yet' })(),
     gym: life.gym ? `${life.gym.days.length}-day split` : 'No plan yet',
     stats: STATS.map(s => `${s.name.slice(0, 3)} ${life.stats[s.id].rank}`).join(' · '),
     journal: life.journal?.fileId ? 'Linked to Drive' : 'Not linked yet',

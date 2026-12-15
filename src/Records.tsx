@@ -10,7 +10,7 @@ const stars = (n?: number) => n === undefined ? '' : '★'.repeat(Math.floor(n))
 export const storyWords = (r: Rec) => (r.chapters ?? []).reduce((a, c) => a + words(c.text), 0) || r.wc || 0
 const numOrUndef = (s: string) => { const n = Number(s); return s.trim() === '' || !isFinite(n) ? undefined : n }
 
-export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind) => void }) {
+export function Records({ kind, setKind, embed }: { kind: RecKind; setKind: (k: RecKind) => void; embed?: boolean }) {
   const life = useLife()
   const info = kindInfo(kind)
   const [status, setStatus] = useState('all')
@@ -23,18 +23,7 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
     .filter(r => (status === 'all' || r.status === status) && (!q || `${r.title} ${r.sub ?? ''} ${r.tags ?? ''}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => order(a) - order(b) || (b.date ?? b.start ?? '').localeCompare(a.date ?? a.start ?? '') || a.title.localeCompare(b.title))
   const count = (st: string) => all.filter(r => r.status === st).length
-  return (
-    <section className="band rec" id="trackers">
-      <div className="wrap">
-        <SectionHead title="Trackers" sub={`${info.name}: everything you have, are on now, or want to get to.`}
-          figs={[{ label: 'in the list', n: all.length }, { label: 'done', n: all.filter(r => info.done.includes(r.status)).length }, { label: 'on now', n: all.filter(r => info.active.includes(r.status)).length }]} />
-        <div className="tabs" role="tablist">
-          {KINDS.map(k => (
-            <button key={k.id} role="tab" aria-selected={k.id === kind} className={k.id === kind ? 'on' : ''} onClick={() => { setKind(k.id); setStatus('all'); setQ(''); setOpen(null); setN(30) }}>
-              {k.name} <span>{(life.records ?? []).filter(r => r.kind === k.id && !(k.id === 'writing' && r.short)).length}</span>
-            </button>))}
-        </div>
-        {kind === 'writing' && <p className="small">Short stories have their own section: <a href="#shorts">Short stories collection</a>.</p>}
+  const body = <>
         {kind === 'writing' && <Desk recs={all} onOpen={id => { setStatus('all'); setQ(''); setOpen(id); setN(Math.max(n, all.length)); setTimeout(() => document.getElementById(`rec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }} />}
         <div className="chips">
           <button className={status === 'all' ? 'on' : ''} onClick={() => setStatus('all')}>All {all.length}</button>
@@ -60,6 +49,20 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
         </ul>
         {rows.length > n && <button className="b g" onClick={() => setN(n + 30)}>Show more</button>}
         <Importer kind={kind} />
+  </>
+  if (embed) return <div className="rec">{body}</div>
+  return (
+    <section className="band rec" id="trackers">
+      <div className="wrap">
+        <SectionHead title="Trackers" sub={`${info.name}: everything you have, are on now, or want to get to.`}
+          figs={[{ label: 'in the list', n: all.length }, { label: 'done', n: all.filter(r => info.done.includes(r.status)).length }, { label: 'on now', n: all.filter(r => info.active.includes(r.status)).length }]} />
+        <div className="tabs" role="tablist">
+          {KINDS.map(k => (
+            <button key={k.id} role="tab" aria-selected={k.id === kind} className={k.id === kind ? 'on' : ''} onClick={() => { if (k.id === 'writing') { location.hash = 'writing'; return } setKind(k.id); setStatus('all'); setQ(''); setOpen(null); setN(30) }}>
+              {k.name} <span>{(life.records ?? []).filter(r => r.kind === k.id).length}</span>
+            </button>))}
+        </div>
+        {body}
       </div>
     </section>
   )

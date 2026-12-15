@@ -278,3 +278,4 @@ nav.scroll{scrollbar-width:none}nav.scroll::-webkit-scrollbar{display:none}
 .meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:0 0 12px}.meta dt{font-weight:800;color:var(--yel)}.meta dd{margin:0}
 .prose.full{max-height:none}
 @media(prefers-reduced-motion:reduce){.sopen{animation:none}}
+.subh{margin:14px 0 8px;font:400 clamp(22px,3vw,30px)/1.1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em}
