@@ -1,7 +1,7 @@
 import { MyWriting } from './MyWriting'
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
-import { CONFIDANTS, KINDS, STATS, type Entry, type RecKind, type StatId } from './data'
+import { CONFIDANTS, KINDS, plannedOn, STATS, type Entry, type RecKind, type StatId } from './data'
 import { CountUp, Radar, reduced, SectionHead } from './ui'
 import { clock, dueLabel as dayLabel } from './Todo'
 import { Gym } from './Gym'
@@ -218,7 +218,7 @@ function Home({ now }: { now: Date }) {
   if (next?.when) { const h = Math.round((new Date(next.when).getTime() - now.getTime()) / 36e5); if (h > 0) when += h < 48 ? ` · in ${h} hours` : ` · in ${Math.round(h / 24)} days` }
   const t = ymd(now)
   const rts = life.routines ?? []
-  const daily = rts.filter(r => r.per === 'day')
+  const daily = rts.filter(r => r.per === 'day' && plannedOn(r, t))
   const dailyDone = daily.filter(r => routineDays(life, r).has(t)).length
   const onceLeft = rts.filter(r => r.per === 'once' && !r.done.length).length
   const dailyLeft = daily.filter(r => !routineDays(life, r).has(t) && !r.skipped?.includes(t)).length
@@ -290,7 +290,7 @@ function TodayStrip({ now }: { now: Date }) {
   const t = ymd(now)
   const mins = (s?: string) => { const m = s?.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i); if (!m) return 24 * 60; let h = +m[1] % 12; if ((m[3] ?? '').toUpperCase() === 'PM') h += 12; else if (!m[3] && +m[1] >= 12) h = +m[1]; return h * 60 + +(m[2] ?? 0) }
   const todo = (life.routines ?? [])
-    .filter(r => (r.per === 'once' ? !r.done.length && (!r.due || r.due <= t) : !routineDays(life, r).has(t) && !r.skipped?.includes(t) && routineCount(life, r, t) < r.target))
+    .filter(r => (r.per === 'once' ? !r.done.length && (!r.due || r.due <= t) : (plannedOn(r, t) || (r.per !== 'day' && !r.days?.length)) && !routineDays(life, r).has(t) && !r.skipped?.includes(t) && routineCount(life, r, t) < r.target))
     .sort((a, b) => Number(b.per === 'once' && !!b.due && b.due < t) - Number(a.per === 'once' && !!a.due && a.due < t) || mins(a.time) - mins(b.time))[0]
   const ev = life.agenda.filter(a => a.date >= t).sort((a, b) => a.date.localeCompare(b.date) || mins(a.time) - mins(b.time))[0]
   const wake = life.sleep?.[t]?.wake

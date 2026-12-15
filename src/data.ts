@@ -73,7 +73,7 @@ export interface GymPlan { days: GymDay[]; time?: string; start?: string; update
 /** How often a to-do repeats; 'once' is a one-time to-do with an optional due date. */
 export type Per = 'day' | 'week' | 'month' | 'once'
 export type Prio = 'high' | 'medium' | 'low'
-export interface Routine { id: string; title: string; conf: string; stat: StatId; per: Per; target: number; time?: string; prio?: Prio; mins?: number; due?: string; auto?: RecKind; done: string[]; skipped?: string[]; updatedAt: number }
+export interface Routine { id: string; title: string; conf: string; stat: StatId; per: Per; target: number; time?: string; prio?: Prio; mins?: number; days?: number[]; due?: string; auto?: RecKind; done: string[]; skipped?: string[]; updatedAt: number }
 /** Minutes after midnight for a time typed as "7:30 AM", "9 PM" or "21:30"; null when there is no time. */
 export function timeOfDay(t?: string): number | null {
   const m = t?.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*([ap])?\.?\s*m?\.?$/i)
@@ -90,6 +90,15 @@ export function timeSpan(time?: string, mins?: number): string {
   if (s === null) return time ?? (mins ? `${mins} min` : '')
   const f = (m: number) => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return `${h % 12 || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}` }
   return mins ? `${f(s)} – ${f(s + mins)} · ${mins} min` : f(s)
+}
+/** 0 for Monday … 6 for Sunday. */
+export const weekday = (date: string) => (new Date(date + 'T00:00:00').getDay() + 6) % 7
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+/** Is this to-do planned for that day? Daily ones are, unless their days leave it out; weekly and monthly ones only on the days picked for them; one-time ones on their due date. */
+export function plannedOn(r: Routine, date: string): boolean {
+  if (r.per === 'once') return r.due === date
+  if (r.per === 'day') return !r.days?.length || r.days.includes(weekday(date))
+  return !!r.days?.length && r.days.includes(weekday(date))
 }
 /** Which stat a channel's to-do feeds, unless you pick another. */
 export const CONF_STAT: Record<string, StatId> = { job: 'proficiency', work: 'proficiency', prep: 'proficiency', money: 'proficiency', scaler: 'knowledge', lit: 'knowledge', gym: 'guts', run: 'guts', game: 'guts', write: 'charm', contest: 'charm', social: 'charm', bed: 'kindness', self: 'kindness', anime: 'kindness' }

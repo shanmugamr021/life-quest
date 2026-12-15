@@ -2,7 +2,8 @@
 // Tick a day when you do it; meeting the target earns its stat +1.
 import { useState } from 'react'
 import { Ring, SectionHead } from './ui'
-import { CONF_STAT, CONFIDANTS, STATS, timeOfDay, timeSpan, type Per, type Prio, type Routine, type StatId } from './data'
+import { Guide } from './Guide'
+import { CONF_STAT, CONFIDANTS, STATS, plannedOn, timeOfDay, timeSpan, WEEKDAYS, type Per, type Prio, type Routine, type StatId } from './data'
 import { bedDate, logSleep, nextDay, period, postponeRoutine, removeRoutine, routineCount, routineDays, saveRoutine, skipRoutine, sleptMinutes, tickRoutine, today, useLife } from './store'
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -40,7 +41,8 @@ export function Todo() {
   const met = rows.filter(x => x.met).length
   const open = once.filter(x => !x.doneOn).length
   const late = once.filter(x => x.late).length
-  const daily = rows.filter(x => x.r.per === 'day')
+  const daily = rows.filter(x => x.r.per === 'day' && plannedOn(x.r, t))
+  const rest = rows.filter(x => x.r.per === 'day' && !plannedOn(x.r, t))
   const groups: [string, typeof rows][] = [['Today', daily], ['This week', rows.filter(x => x.r.per === 'week')], ['This month', rows.filter(x => x.r.per === 'month')]]
   return (
     <section className="band todo" id="todo">
@@ -49,6 +51,8 @@ export function Todo() {
           side={daily.length ? <Ring value={daily.filter(x => x.today).length} max={daily.length} label="today" /> : undefined}
           figs={list.length ? [{ label: 'targets met', n: met, of: rows.length }, { label: 'one-time left', n: open }, ...(late ? [{ label: 'overdue', n: late, tone: 'warn' as const }] : [])] : []} />
         <Sleep />
+        <Guide life={life} date={t} />
+        {rest.length > 0 && <p className="small">Not planned today: {rest.map(x => x.r.title).join(', ')}.</p>}
         {groups.filter(([, g]) => g.length).map(([name, g]) => <div key={name} className="grp">
         <h3 className="gh">{name}<span>{g.filter(x => x.met).length}/{g.length} met</span></h3>
         <ul className="tdl">
@@ -57,7 +61,7 @@ export function Todo() {
               <button className={`tk ${did ? 'on' : ''}`} aria-pressed={did} aria-label={`${r.title} done today`} onClick={() => tickRoutine(r.id, t, !did)}>{did ? '✓' : ''}</button>
               <div className="tx">
                 <b>{r.title} <Pri p={r.prio} /></b>
-                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time || r.mins ? ` · ${timeSpan(r.time, r.mins)}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ` · ${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : ''}{skip ? (r.auto === 'workout' ? ' · skipped today, this workout moves to tomorrow' : ' · skipped today') : behind ? ' · behind' : ''}</span>
+                <span className="small">{n}/{r.target} {SPAN[r.per]}{r.time || r.mins ? ` · ${timeSpan(r.time, r.mins)}` : ''}{r.days?.length && r.days.length < 7 ? ` · ${r.days.map(d => WEEKDAYS[d]).join(', ')}` : ''} · {CONFIDANTS.find(c => c.id === r.conf)?.name} · {STATS.find(s => s.id === r.stat)?.name}{r.auto ? ` · ${r.auto === 'workout' ? 'gym sessions' : 'attended events'} count` : ''}{skip ? (r.auto === 'workout' ? ' · skipped today, this workout moves to tomorrow' : ' · skipped today') : behind ? ' · behind' : ''}</span>
                 <div className="wk">{days.map((d, i) => <button key={d} disabled={d > t} className={done.has(d) ? 'on' : ''} aria-pressed={done.has(d)} aria-label={`${r.title} ${DN[i]} ${d}`} onClick={() => tickRoutine(r.id, d, !r.done.includes(d))}>{DN[i][0]}</button>)}</div>
               </div>
               <div className="acts">

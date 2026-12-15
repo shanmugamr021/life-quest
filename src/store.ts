@@ -275,7 +275,7 @@ export function removeChapter(id: string, chId: string) {
 }
 
 /** Bring in many records at once (Bookmory export, interview sheet, starter file). Your own reviews and chapter notes are kept. */
-export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: { id: string; mins?: number; time?: string; prio?: Routine['prio'] }[] } = {}) {
+export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan; routines?: (Routine & { replaces?: string[] })[]; patches?: { id: string; mins?: number; time?: string; prio?: Routine['prio']; days?: number[]; target?: number }[] } = {}) {
   let added = 0, updated = 0
   const todo = { added: 0, updated: 0, merged: 0, patched: 0 }
   change('record', `Imported from ${source}`, l => {
@@ -306,6 +306,8 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
       if (p.mins !== undefined) o.mins = p.mins
       if (p.time !== undefined) o.time = p.time
       if (p.prio !== undefined) o.prio = p.prio
+      if (p.days !== undefined) o.days = p.days
+      if (p.target !== undefined && o.per !== 'once') o.target = p.target
       o.updatedAt = Date.now(); todo.patched++
     }
     for (const { replaces, ...r } of extra.routines ?? []) {
