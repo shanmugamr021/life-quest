@@ -1,6 +1,7 @@
 // The gym: your split, what's next, and a quick log for today's session (sets, reps and weight per exercise).
 import { useMemo, useState } from 'react'
 import type { GymDay } from './data'
+import { CountUp, Ring, SectionHead } from './ui'
 import { gymNextIndex, logWorkout, removeRecord, today, useLife, type SetLog } from './store'
 
 const dayOf = (iso: string) => new Date(iso + 'T00:00:00')
@@ -26,19 +27,21 @@ export function Gym() {
   return (
     <section className="band gym" id="gym">
       <div className="wrap">
-        <h2>Gym</h2>
+        <SectionHead title="Gym" sub={plan?.time ? `Your split, every day at ${plan.time}. The next day glows.` : 'Your split and every session you log.'}
+          side={days.length ? <Ring value={thisWeek} max={days.length} label="this week" /> : undefined} />
         {!days.length ? (
           <p className="small">No gym plan yet. Import your Life Quest starter file under Trackers, and your split shows up here with every exercise, set and rep.</p>
         ) : (<>
           <div className="gstat">
-            <div><span className="big">{done.length}</span><b>sessions logged</b></div>
+            <div><CountUp className="big" n={done.length} /><b>sessions logged</b></div>
             <div><span className="big">{thisWeek}/{days.length}</span><b>this week</b></div>
-            <div><span className="big">{streak}</span><b>{streak === 1 ? 'week' : 'weeks'} with 3 or more</b></div>
+            <div><CountUp className="big" n={streak} /><b>{streak === 1 ? 'week' : 'weeks'} with 3 or more</b></div>
             {next && <div className="nx"><b>Next up{plan?.time ? ` at ${plan.time}` : ''}</b><span>{next.name} · {next.focus}</span>{skipped && <span className="small">Skipped today, so this moves to tomorrow.</span>}</div>}
           </div>
           <div className="gdays">
             {days.map(d => (
-              <article key={d.id} className={`gd ${d.id === next?.id ? 'on' : ''}`}>
+              <article key={d.id} className={`gd rise ${d.id === next?.id ? 'on' : ''}`}>
+                {d.id === next?.id && <span className="badge">Next up</span>}
                 <h3>{d.name}<span>{d.focus}</span></h3>
                 <ul>{d.exercises.map((e, i) => <li key={i}>{e.name}<span>{e.sets ? `${e.sets} × ${e.reps ?? ''}` : e.reps ?? ''}</span></li>)}</ul>
                 {open === d.id ? <LogForm day={d} close={() => setOpen(null)} /> : <button className="b" onClick={() => setOpen(d.id)}>Log this session</button>}

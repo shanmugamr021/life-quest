@@ -1,6 +1,7 @@
 // The to-do list: recurring goals (daily, weekly, monthly) and one-time to-dos with a due date.
 // Tick a day when you do it; meeting the target earns its stat +1.
 import { useState } from 'react'
+import { Ring, SectionHead } from './ui'
 import { CONF_STAT, CONFIDANTS, STATS, type Per, type Routine, type StatId } from './data'
 import { bedDate, logSleep, nextDay, period, postponeRoutine, removeRoutine, routineCount, routineDays, saveRoutine, skipRoutine, sleptMinutes, tickRoutine, today, useLife } from './store'
 
@@ -33,16 +34,21 @@ export function Todo() {
   }).sort((a, b) => Number(!!a.doneOn) - Number(!!b.doneOn) || (a.r.due ?? '9999').localeCompare(b.r.due ?? '9999'))
   const met = rows.filter(x => x.met).length
   const open = once.filter(x => !x.doneOn).length
+  const late = once.filter(x => x.late).length
+  const daily = rows.filter(x => x.r.per === 'day')
+  const groups: [string, typeof rows][] = [['Today', daily], ['This week', rows.filter(x => x.r.per === 'week')], ['This month', rows.filter(x => x.r.per === 'month')]]
   return (
     <section className="band todo" id="todo">
       <div className="wrap">
-        <h2>To-do</h2>
+        <SectionHead title="To-do" sub={list.length ? "Tick a day when you've done it; tap a past day to fix it." : 'No to-do items yet. Import your Life Quest starter file under Trackers, or add one here.'}
+          side={daily.length ? <Ring value={daily.filter(x => x.today).length} max={daily.length} label="today" /> : undefined}
+          figs={list.length ? [{ label: 'targets met', n: met, of: rows.length }, { label: 'one-time left', n: open }, ...(late ? [{ label: 'overdue', n: late, tone: 'warn' as const }] : [])] : []} />
         <Sleep />
-        {list.length ? <p className="small">{rows.length ? `${met} of ${rows.length} targets met. ` : ''}{once.length ? `${open} one-time ${open === 1 ? 'to-do' : 'to-dos'} left. ` : ''}Tick a day when you've done it; tap a past day to fix it.</p>
-          : <p className="small">No to-do items yet. Import your Life Quest starter file under Trackers, or add one here.</p>}
+        {groups.filter(([, g]) => g.length).map(([name, g]) => <div key={name} className="grp">
+        <h3 className="gh">{name}<span>{g.filter(x => x.met).length}/{g.length} met</span></h3>
         <ul className="tdl">
-          {rows.map(({ r, n, done, met, today: did, skip, behind }) => (
-            <li key={r.id} className={met ? 'met' : skip ? 'skip' : behind ? 'late' : ''}>
+          {g.map(({ r, n, done, met, today: did, skip, behind }) => (
+            <li key={r.id} className={`rise ${met ? 'met' : skip ? 'skip' : behind ? 'late' : ''}`}>
               <button className={`tk ${did ? 'on' : ''}`} aria-pressed={did} aria-label={`${r.title} done today`} onClick={() => tickRoutine(r.id, t, !did)}>{did ? '✓' : ''}</button>
               <div className="tx">
                 <b>{r.title}</b>
@@ -54,12 +60,12 @@ export function Todo() {
                 <button className="b g sm" onClick={() => setEdit(r)}>Edit</button>
               </div>
             </li>))}
-        </ul>
+        </ul></div>)}
         {once.length > 0 && <>
-          <h3>One-time</h3>
+          <h3 className="gh">One-time<span>{open} left{late ? `, ${late} overdue` : ''}</span></h3>
           <ul className="tdl once">
             {once.map(({ r, doneOn, late }) => (
-              <li key={r.id} className={doneOn ? 'met' : late ? 'late' : ''}>
+              <li key={r.id} className={`rise ${doneOn ? 'met' : late ? 'late' : ''}`}>
                 <button className={`tk ${doneOn ? 'on' : ''}`} aria-pressed={!!doneOn} aria-label={`${r.title} done`} onClick={() => tickRoutine(r.id, doneOn ?? t, !doneOn)}>{doneOn ? '✓' : ''}</button>
                 <div className="tx">
                   <b>{r.title}</b>

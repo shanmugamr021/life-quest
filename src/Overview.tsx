@@ -2,6 +2,7 @@
 import { CONFIDANTS, KINDS, type RecKind } from './data'
 import { useLife } from './store'
 import { storyWords } from './Records'
+import { CountUp, SectionHead } from './ui'
 
 const daysAgo = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)
 
@@ -36,22 +37,24 @@ export function Overview({ go }: { go: (k: RecKind) => void }) {
   return (
     <section className="band ov" id="overview">
       <div className="wrap">
-        <h2>Master dashboard</h2>
+        <SectionHead title="Dashboard" sub="Every tracker and every channel in one view. Tap a tile to open it."
+          figs={[{ label: 'records', n: recs.length }, { label: `done in ${year}`, n: tiles.reduce((a, t) => a + t.thisYear, 0) }, { label: 'things this week', n: week.length }, { label: 'quiet channels', n: quiet, tone: quiet > CONFIDANTS.length / 2 ? 'warn' : undefined }]} />
         <div className="tiles">
           {tiles.map(t => (
-            <button key={t.k.id} className="tile" onClick={() => go(t.k.id)}>
-              <span className="big">{t.k.id === 'project' || t.k.id === 'writing' ? t.active.length : t.done}</span>
+            <button key={t.k.id} className="tile rise" onClick={() => go(t.k.id)}>
+              <CountUp className="big" n={t.k.id === 'project' || t.k.id === 'writing' ? t.active.length : t.done} />
               <b>{t.k.name}</b>
               <span className="small">{line(t)}</span>
               {t.thisYear > 0 && t.k.id !== 'project' && t.k.id !== 'writing' && <span className="yr">{t.thisYear} in {year}</span>}
               {t.active.slice(0, 2).map(r => <span key={r.id} className="now">{r.title}</span>)}
+              {t.total > 0 && <span className="tbar" title={`${t.done} of ${t.total} done`}><i style={{ width: `${(t.done / t.total) * 100}%` }} /></span>}
             </button>))}
         </div>
         <h3 className="sub">Every channel this week</h3>
         <p className="small">{week.length} things recorded in the last 7 days. {quiet ? `${quiet} channels have been quiet.` : 'Every channel moved.'}</p>
         <div className="chan">
           {chans.map(x => (
-            <div key={x.c.id} className={`ch ${x.n7 ? '' : 'q'}`}>
+            <div key={x.c.id} className={`ch rise ${x.n7 ? '' : 'q'}`}>
               <div className="r">{x.rank >= 10 ? 'MAX' : x.rank}</div>
               <div>
                 <b>{x.c.name}</b>

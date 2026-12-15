@@ -2,6 +2,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { KINDS, kindInfo, words, type Chapter, type Rec, type RecKind } from './data'
 import { fromBookmory, fromInterviews, fromLibrary, fromList, looksLikeLibrary, fromNetflix, fromStarter, looksLikeBookmory, looksLikeInterviews, looksLikeList, looksLikeNetflix } from './importers'
+import { SectionHead } from './ui'
 import { addChapter, importRecords, putChapters, removeChapter, removeRecord, saveRecord, today, useLife } from './store'
 
 const stars = (n?: number) => n === undefined ? '' : '★'.repeat(Math.floor(n)) + (n % 1 >= 0.5 ? '½' : '')
@@ -24,7 +25,8 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
   return (
     <section className="band rec" id="trackers">
       <div className="wrap">
-        <h2>Trackers</h2>
+        <SectionHead title="Trackers" sub={`${info.name}: everything you have, are on now, or want to get to.`}
+          figs={[{ label: 'in the list', n: all.length }, { label: 'done', n: all.filter(r => info.done.includes(r.status)).length }, { label: 'on now', n: all.filter(r => info.active.includes(r.status)).length }]} />
         <div className="tabs" role="tablist">
           {KINDS.map(k => (
             <button key={k.id} role="tab" aria-selected={k.id === kind} className={k.id === kind ? 'on' : ''} onClick={() => { setKind(k.id); setStatus('all'); setQ(''); setOpen(null); setN(30) }}>

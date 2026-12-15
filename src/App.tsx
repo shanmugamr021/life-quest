@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
-import { CONFIDANTS, STATS, type Entry, type RecKind, type StatId } from './data'
+import { CONFIDANTS, KINDS, STATS, type Entry, type RecKind, type StatId } from './data'
+import { CountUp, Radar, reduced, SectionHead } from './ui'
+import { clock, dueLabel as dayLabel } from './Todo'
 import { Gym } from './Gym'
 import { Todo } from './Todo'
 import { Overview } from './Overview'
 import { importText, Records } from './Records'
 import { isDemo } from './demo'
 import { clearImport, decodeImport, describeImport, pendingImport } from './linkImport'
-import { gymAhead, addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
+import { gymAhead, gymNextIndex, routineCount, routineDays, sleptMinutes, addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
 import { folderUrl, isSyncing, resumeSync, useSyncState } from './sync/driveSync'
 import { getApiKey, linkJournal, refreshJournal, setApiKey, useJournal } from './sync/journal'
 
@@ -130,7 +132,6 @@ const VIEWS = [
 ] as const
 type View = typeof VIEWS[number][0]
 const readView = (): View => { const h = location.hash.slice(1); return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** One section at a time, picked from the nav or the home deck; the address (#todo, #gym…) keeps your place. */
 function useView() {
@@ -175,6 +176,8 @@ function Dashboard() {
   const goKind = (k: RecKind) => { if (k !== 'workout') setKind(k); goView(k === 'workout' ? 'gym' : 'trackers') }
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t) }, [])
   const life = useLife()
+  // On a phone the nav scrolls sideways: keep the open section's button in view.
+  useEffect(() => { document.querySelector('nav a[aria-current=page]')?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }) }, [view])
 
   return (
     <>
@@ -203,7 +206,7 @@ function Dashboard() {
   )
 }
 
-/** The front page: date, a turning 3D cube of your stats, completion, and a deck of every section. */
+/** The front page: date, a turning 3D cube of your stats, today at a glance, and a deck of every section. */
 function Home({ now }: { now: Date }) {
   const life = useLife()
   const pct = completion(life)
@@ -212,24 +215,30 @@ function Home({ now }: { now: Date }) {
   if (next?.when) { const h = Math.round((new Date(next.when).getTime() - now.getTime()) / 36e5); if (h > 0) when += h < 48 ? ` · in ${h} hours` : ` · in ${Math.round(h / 24)} days` }
   const t = ymd(now)
   const rts = life.routines ?? []
+  const daily = rts.filter(r => r.per === 'day')
+  const dailyDone = daily.filter(r => routineDays(life, r).has(t)).length
   const onceLeft = rts.filter(r => r.per === 'once' && !r.done.length).length
-  const dailyLeft = rts.filter(r => r.per === 'day' && !r.done.includes(t) && !r.skipped?.includes(t)).length
+  const dailyLeft = daily.filter(r => !routineDays(life, r).has(t) && !r.skipped?.includes(t)).length
   const facts: Partial<Record<View, string>> = {
     todo: rts.length ? `${dailyLeft} daily left today · ${onceLeft} one-time` : 'Import your starter file',
+    overview: `${(life.records ?? []).length} records across ${KINDS.length} trackers`,
     trackers: `${(life.records ?? []).length} records`,
     gym: life.gym ? `${life.gym.days.length}-day split` : 'No plan yet',
     stats: STATS.map(s => `${s.name.slice(0, 3)} ${life.stats[s.id].rank}`).join(' · '),
+    journal: life.journal?.fileId ? 'Linked to Drive' : 'Not linked yet',
     story: `${life.story.filter(o => o.done).length} of ${life.story.length} cleared`,
+    calendar: `${life.agenda.filter(a => a.date >= t).length} coming up`,
     confidants: `${CONFIDANTS.length} channels`,
+    log: `${life.log.filter(e => e.kind === 'log' && e.at.slice(0, 10) === new Date().toISOString().slice(0, 10)).length} logged today`,
     history: `${life.log.length} changes`,
   }
-  const faces = [['Done', `${pct}%`], ...STATS.map(s => [s.name, `R${life.stats[s.id].rank}`])]
+  const faces = [['Today', `${dailyDone}/${daily.length}`], ...STATS.map(s => [s.name, `R${life.stats[s.id].rank}`])]
   return (
     <>
       <header className="hero band">
         <div className="wrap hg">
           <div className="date">
-            <h1 className="md">{now.getMonth() + 1}<span>/</span>{now.getDate()}</h1>
+            <h1 className="md">{now.getDate()}<span>/</span>{now.getMonth() + 1}</h1>
             <div className="dw">{DN[now.getDay()]}</div>
             <p>Every area of life, ranked and ticked off.</p>
           </div>
@@ -239,18 +248,19 @@ function Home({ now }: { now: Date }) {
             </div>
             <div className="card">
               <div className="lab">Overall completion</div>
-              <div className="pct">{pct}%</div>
+              <div className="pct"><CountUp n={pct} suffix="%" /></div>
               <div className="meter"><i style={{ width: `${pct}%` }} /></div>
               <div className="next">Next on the main story<b>{next ? next.title : 'All objectives cleared'}</b>{when}</div>
             </div>
           </div>
         </div>
       </header>
+      <TodayStrip now={now} />
       <section className="band deckband">
         <div className="wrap">
           <div className="deck">
             {VIEWS.filter(v => v[0] !== 'home').map(([id, name, blurb], i) => (
-              <a key={id} href={`#${id}`} className="dk tilt" style={{ '--i': i } as React.CSSProperties}>
+              <a key={id} href={`#${id}`} className={`dk tilt ${id === 'todo' ? 'wide' : ''}`} style={{ '--i': i } as React.CSSProperties}>
                 <span className="no">{String(i + 1).padStart(2, '0')}</span>
                 <b>{name}</b>
                 <span className="small">{blurb}</span>
@@ -263,15 +273,49 @@ function Home({ now }: { now: Date }) {
   )
 }
 
+/** Today in four cards: the next to-do, the next event, last night's sleep and the gym. */
+function TodayStrip({ now }: { now: Date }) {
+  const life = useLife()
+  const t = ymd(now)
+  const mins = (s?: string) => { const m = s?.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i); if (!m) return 24 * 60; let h = +m[1] % 12; if ((m[3] ?? '').toUpperCase() === 'PM') h += 12; else if (!m[3] && +m[1] >= 12) h = +m[1]; return h * 60 + +(m[2] ?? 0) }
+  const todo = (life.routines ?? [])
+    .filter(r => (r.per === 'once' ? !r.done.length && (!r.due || r.due <= t) : !routineDays(life, r).has(t) && !r.skipped?.includes(t) && routineCount(life, r, t) < r.target))
+    .sort((a, b) => Number(b.per === 'once' && !!b.due && b.due < t) - Number(a.per === 'once' && !!a.due && a.due < t) || mins(a.time) - mins(b.time))[0]
+  const ev = life.agenda.filter(a => a.date >= t).sort((a, b) => a.date.localeCompare(b.date) || mins(a.time) - mins(b.time))[0]
+  const wake = life.sleep?.[t]?.wake
+  const slept = sleptMinutes(life, t)
+  const gd = life.gym?.days[gymNextIndex(life)]
+  const gymDone = (life.records ?? []).some(r => r.kind === 'workout' && r.date === t && r.status === 'done')
+  const cards: [string, string, string, View][] = [
+    ['Next to-do', todo ? todo.title : 'All clear for today', todo ? [todo.time, todo.per === 'once' && todo.due ? (todo.due < t ? 'overdue' : 'due today') : ''].filter(Boolean).join(' · ') || 'Any time today' : 'Nothing left on the list', 'todo'],
+    ['Next event', ev ? ev.title : 'Nothing booked', ev ? `${ev.date === t ? 'Today' : dayLabel(ev.date)} · ${ev.time}` : 'Add one in the calendar', 'calendar'],
+    ['Sleep', slept !== null ? `${Math.floor(slept / 60)}h ${slept % 60}m last night` : wake ? `Up at ${clock(wake)}` : 'Not logged yet', wake ? `Up at ${clock(wake)}` : 'Tap I\'m up on the to-do list', 'todo'],
+    ['Gym', gymDone ? 'Done today' : gd ? gd.name : 'No plan yet', gymDone ? 'Session logged' : gd ? `${gd.focus}${life.gym?.time ? ` · ${life.gym.time}` : ''}` : 'Import your split', 'gym'],
+  ]
+  return (
+    <section className="band strip" aria-label="Today">
+      <div className="wrap tg">
+        {cards.map(([k, v, d, go], i) => (
+          <a key={k} href={`#${go}`} className="tc tilt" style={{ '--i': i } as React.CSSProperties}>
+            <span className="k">{k}</span><b>{v}</b><span className="small">{d}</span>
+          </a>))}
+      </div>
+    </section>
+  )
+}
+
 function Stats() {
   const life = useLife()
   return (
     <section className="band" id="stats">
       <div className="wrap">
-        <h2>Social stats</h2>
+        <SectionHead title="Social stats" sub="Your five stats. 10 points ranks a stat up; rank 5 is the top."
+          figs={[{ label: 'total rank', n: STATS.reduce((a, s) => a + life.stats[s.id].rank, 0), of: 25 }, { label: 'stats at max', n: STATS.filter(s => life.stats[s.id].rank >= 5).length, of: 5 }]} />
+        <div className="sgrid">
+        <div className="radarbox tilt"><Radar axes={STATS.map(s => ({ name: s.name, v: Math.min(5, life.stats[s.id].rank + (life.stats[s.id].rank >= 5 ? 0 : life.stats[s.id].pts / 10)) }))} /></div>
         <div className="stats">
           {STATS.map(s => { const v = life.stats[s.id]; return (
-            <div className="st tilt" key={s.id}>
+            <div className="st tilt rise" key={s.id}>
               <h3>{s.name}</h3>
               <div className="rk">Rank {v.rank}: {s.ranks[v.rank - 1]}</div>
               <div className="pips">{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= v.rank ? 'on' : ''} />)}</div>
@@ -281,7 +325,8 @@ function Stats() {
               <div className="row"><button className="b" onClick={() => statPoint(s.id, 1)}>+1 point</button><button className="b g" aria-label={`Remove a point from ${s.name}`} onClick={() => statPoint(s.id, -1)}>−1</button></div>
             </div>) })}
         </div>
-        <p className="small">Starting ranks are a first guess. 10 points ranks a stat up.</p>
+        </div>
+        <p className="small">Starting ranks are a first guess.</p>
       </div>
     </section>
   )
@@ -292,10 +337,11 @@ function Confidants() {
   return (
     <section className="band" id="confidants">
       <div className="wrap">
-        <h2>Confidants</h2>
+        <SectionHead title="Confidants" sub="Every channel of your life, highest rank first."
+          figs={[{ label: 'average rank', n: Math.round(CONFIDANTS.reduce((a, c) => a + (life.conf[c.id] ?? 1), 0) / CONFIDANTS.length) }, { label: 'at rank 5 or more', n: CONFIDANTS.filter(c => (life.conf[c.id] ?? 1) >= 5).length, of: CONFIDANTS.length }, { label: 'maxed', n: CONFIDANTS.filter(c => (life.conf[c.id] ?? 1) >= 10).length }]} />
         <div className="cg">
-          {CONFIDANTS.map(c => { const r = life.conf[c.id] ?? 1; return (
-            <div className="cf" key={c.id}>
+          {[...CONFIDANTS].sort((a, b) => (life.conf[b.id] ?? 1) - (life.conf[a.id] ?? 1) || a.name.localeCompare(b.name)).map(c => { const r = life.conf[c.id] ?? 1; return (
+            <div className="cf rise" key={c.id}>
               <div className={`n ${r >= 10 ? 'max' : ''}`}>{r >= 10 ? 'MAX' : r}</div>
               <div><b>{c.name}</b><span className="ar">{c.arcana} · rank {r} of 10</span><div className="bar"><i style={{ width: `${r * 10}%` }} /></div></div>
               <div className="ctl"><button aria-label={`Lower ${c.name}`} onClick={() => confRank(c.id, -1)}>−</button><button className="up" aria-label={`Raise ${c.name}`} onClick={() => confRank(c.id, 1)}>+</button></div>
@@ -314,10 +360,12 @@ function Story() {
   return (
     <section className="band story" id="story">
       <div className="wrap">
-        <h2>Main story: the job switch</h2>
-        <ul className="obj">
+        <SectionHead title="Main story" sub="The job switch, objective by objective."
+          figs={[{ label: 'cleared', n: life.story.filter(o => o.done).length, of: life.story.length }]}
+          side={<div className="track" aria-hidden="true">{life.story.map(o => <i key={o.id} className={o.done ? 'on' : o.boss ? 'boss' : ''} />)}</div>} />
+        <ul className="obj steps">
           {life.story.map(o => (
-            <li key={o.id}>
+            <li key={o.id} className="rise">
               <label className={`${o.done ? 'done' : ''} ${o.boss ? 'boss' : ''}`}>
                 <input type="checkbox" id={`o-${o.id}`} checked={o.done} onChange={e => toggleObjective(o.id, e.target.checked)} />
                 <span><span className="t">{o.title}</span><span className="d">{o.detail}{o.doneAt ? ` · cleared ${o.doneAt}` : ''}</span></span>
@@ -352,16 +400,18 @@ function Calendar({ now }: { now: Date }) {
   return (
     <section className="band" id="calendar">
       <div className="wrap">
-        <h2>This week</h2>
+        <SectionHead title="Calendar" sub="Yesterday to five days ahead. Key events have a yellow edge."
+          figs={[{ label: 'events this week', n: days.reduce((a, d) => a + shown(d).length, 0) }, { label: 'key events', n: days.reduce((a, d) => a + shown(d).filter(x => x.key).length, 0) }, { label: 'gym days', n: days.filter(d => gym.get(d)).length }]} />
         <div className="week">
           {days.map(d => { const dt = parseDay(d); const evs = shown(d); const g = gym.get(d); return (
-            <div key={d} className={`day ${d === today ? 'today' : ''} ${d < today ? 'past' : ''}`}>
-              <div className="hd"><b>{dt.getMonth() + 1}/{dt.getDate()}</b><span>{DN[dt.getDay()]}</span></div>
-              {g && <div className="ev"><time>{life.gym?.time ?? 'Gym'}</time><span>Gym: {g.title}{g.note ? ` (${g.note})` : ''}</span></div>}
+            <div key={d} className={`day rise ${d === today ? 'today' : ''} ${d < today ? 'past' : ''} ${g ? 'gday' : ''}`}>
+              <div className="hd"><b>{dt.getDate()}/{dt.getMonth() + 1}</b><span>{d === today ? 'Today' : DN[dt.getDay()]}</span></div>
+              {g && <div className="ev gy"><time>{life.gym?.time ?? 'Gym'}</time><span>Gym: {g.title}{g.note ? ` (${g.note})` : ''}</span></div>}
+              {!g && !evs.length && <div className="free">Free</div>}
               {evs.map(a => <div key={a.id} className={`ev ${a.key ? 'k' : ''}`}><time>{a.time}</time><span>{a.title}</span><button className="x sm" aria-label={`Remove ${a.title}`} onClick={() => removeAgenda(a.id)}>×</button></div>)}
             </div>) })}
         </div>
-        {later.length > 0 && <p className="small">Later: {later.map(a => `${a.date} ${a.title}`).join(' · ')}</p>}
+        {later.length > 0 && <><h3 className="sub">Later</h3><ul className="later">{later.map(a => <li key={a.id} className={a.key ? 'k' : ''}><b>{dayLabel(a.date)}</b><span>{a.time} · {a.title}</span></li>)}</ul></>}
         <form className="inline" onSubmit={add}>
           <input id="ag-date" type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="Date" />
           <input id="ag-time" value={time} onChange={e => setTime(e.target.value)} placeholder="Time, like 3 PM" aria-label="Time" />
@@ -375,6 +425,9 @@ function Calendar({ now }: { now: Date }) {
 }
 
 function LogForm() {
+  const life = useLife()
+  const logs = life.log.filter(e => e.kind === 'log')
+  const ago = (iso: string) => (Date.now() - new Date(iso).getTime()) / 864e5
   const [text, setText] = useState('')
   const [stat, setStat] = useState<StatId>('knowledge')
   const [conf, setConf] = useState('')
@@ -391,7 +444,9 @@ function LogForm() {
   return (
     <section className="band" id="log">
       <div className="wrap">
-        <h2>Today's log</h2>
+        <SectionHead title="Log" sub="Write down what you did. Each entry gives its stat +1 point."
+          figs={[{ label: 'today', n: logs.filter(e => new Date(e.at).toDateString() === new Date().toDateString()).length }, { label: 'this week', n: logs.filter(e => ago(e.at) < 7).length }, { label: 'minutes this week', n: logs.filter(e => ago(e.at) < 7).reduce((a, e) => a + (e.minutes ?? 0), 0) }]} />
+        <div className="lgrid">
         <form className="lf" onSubmit={submit}>
           <label htmlFor="lt">What did you do?</label>
           <input id="lt" value={text} onChange={e => setText(e.target.value)} placeholder="Read 30 pages" />
@@ -404,6 +459,11 @@ function LogForm() {
           <textarea id="ln" rows={3} value={note} onChange={e => setNote(e.target.value)} placeholder="How it went, what's next" />
           <div className="row"><button className="b" type="submit">Log it, +1 point</button><span className="small" role="status">{done}</span></div>
         </form>
+        <div>
+          <h3 className="sub">Latest</h3>
+          <Timeline log={logs.slice(-8).reverse()} empty="Nothing logged yet." />
+        </div>
+        </div>
       </div>
     </section>
   )
@@ -414,29 +474,43 @@ function History({ log }: { log: Entry[] }) {
   const [q, setQ] = useState('')
   const [n, setN] = useState(40)
   const rows = log.filter(e => (kind === 'all' || e.kind === kind) && (!q || (e.text + ' ' + (e.note ?? '')).toLowerCase().includes(q.toLowerCase()))).slice().reverse()
-  const fmt = (iso: string) => { const d = new Date(iso); return `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+  const week = log.filter(e => Date.now() - new Date(e.at).getTime() < 7 * 864e5).length
   return (
     <section className="band" id="history">
       <div className="wrap">
-        <h2>History</h2>
+        <SectionHead title="History" sub="Every change, newest first, grouped by day." figs={[{ label: 'changes', n: log.length }, { label: 'this week', n: week }]} />
         <div className="inline">
           <select id="hk" aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}>
             {[['all', 'Everything'], ['log', 'Daily logs'], ['record', 'Trackers'], ['journal', 'Journal'], ['stat', 'Stat points'], ['confidant', 'Confidant ranks'], ['story', 'Main story'], ['agenda', 'Calendar']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
           <input id="hq" value={q} onChange={e => setQ(e.target.value)} placeholder="Search" aria-label="Search history" />
         </div>
-        <ul className="entries">
-          {rows.length === 0 && <li><span className="small">Nothing recorded yet. Every change you make lands here and in your Drive.</span></li>}
-          {rows.slice(0, n).map(e => (
-            <li key={e.id}>
-              <span>{e.text}{e.minutes ? ` · ${e.minutes} min` : ''}{e.note && <span className="note">{e.note}</span>}
-                <span className="tag">{[e.stat && STATS.find(s => s.id === e.stat)?.name, e.confidant && CONFIDANTS.find(c => c.id === e.confidant)?.name].filter(Boolean).join(' · ')}</span></span>
-              <span className="small">{fmt(e.at)}</span>
-            </li>))}
-        </ul>
+        <Timeline log={rows.slice(0, n)} empty="Nothing recorded yet. Every change you make lands here and in your Drive." />
         {rows.length > n && <button className="b g" onClick={() => setN(n + 40)}>Show more</button>}
       </div>
     </section>
+  )
+}
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** Entries on a line, with a date marker each time the day changes. */
+function Timeline({ log, empty }: { log: Entry[]; empty: string }) {
+  const dayOf = (iso: string) => { const d = new Date(iso); return `${DN[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` }
+  const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+  if (!log.length) return <p className="small">{empty}</p>
+  return (
+    <ol className="tl entries">
+      {log.map((e, i) => {
+        const day = dayOf(e.at)
+        const tags = [e.stat && STATS.find(s => s.id === e.stat)?.name, e.confidant && CONFIDANTS.find(c => c.id === e.confidant)?.name].filter(Boolean).join(' · ')
+        return (
+          <li key={e.id} className={`rise k-${e.kind}`}>
+            {(i === 0 || dayOf(log[i - 1].at) !== day) && <span className="tday">{day}</span>}
+            <span className="tb"><span>{e.text}{e.minutes ? ` · ${e.minutes} min` : ''}</span>{e.note && <span className="note">{e.note}</span>}{tags && <span className="tag">{tags}</span>}</span>
+            <time className="small">{hm(e.at)}</time>
+          </li>)
+      })}
+    </ol>
   )
 }
 
@@ -451,7 +525,8 @@ function Journal() {
   return (
     <section className="band jr" id="journal">
       <div className="wrap">
-        <h2>Daily journal</h2>
+        <SectionHead title="Daily journal" sub="Each night Claude writes the day's journal to your Drive; the app adds its points here."
+          figs={linked ? [{ label: 'days read', n: j.days.length }, { label: 'points from it', n: j.days.reduce((a, d) => a + (d.points ?? []).reduce((b, p) => b + (p.n ?? 1), 0), 0) }] : []} />
         {!linked ? (
           <div className="jl">
             <p>Each night Claude writes a "Life Quest journal" file to your Google Drive from your Claude Duet chats. Link it once and the app applies each new day's points here.</p>
