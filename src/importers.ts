@@ -160,7 +160,7 @@ export function routines(list: unknown): Routine[] {
     stat: STATS.some(x => x.id === r.stat) ? r.stat! : CONF_STAT[r.conf!] ?? 'charm',
     per: pers.includes(r.per as Per) ? r.per as Per : 'week', target: r.per === 'once' ? 1 : Math.min(31, Math.max(1, Math.round(Number(r.target) || 1))),
     due: r.per === 'once' && typeof r.due === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.due) ? r.due : undefined,
-    time: typeof r.time === 'string' ? r.time.slice(0, 20) : undefined, auto: r.auto === 'workout' || r.auto === 'event' ? r.auto : undefined,
+    time: typeof r.time === 'string' ? r.time.slice(0, 20) : undefined, prio: r.prio === 'high' || r.prio === 'medium' || r.prio === 'low' ? r.prio : undefined, auto: r.auto === 'workout' || r.auto === 'event' ? r.auto : undefined,
     done: Array.isArray(r.done) ? r.done.filter(d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)) : [], updatedAt: 0,
   }))
 }

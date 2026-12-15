@@ -8,7 +8,7 @@ export const isDemo = () => { try { return new URLSearchParams(location.search).
 const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Bump when the demo data changes, so a browser that kept old demo data gets the new set. */
-const DEMO_VERSION = '3'
+const DEMO_VERSION = '4'
 export function freshDemo() {
   try {
     if (localStorage.getItem('life-quest-demo-version') === DEMO_VERSION) return
@@ -29,7 +29,9 @@ export function seedDemo() {
   const r = (id: string, title: string, conf: string, per: Routine['per'], target: number, extra: Partial<Routine> = {}): Routine =>
     ({ id, title, conf, stat: 'charm', per, target, done: [], updatedAt: 0, ...extra } as Routine)
   const routines = [
-    r('dm-gym', 'Gym session', 'gym', 'day', 1, { stat: 'guts', time: '7:00 AM', auto: 'workout' }),
+    r('dm-gym', 'Gym session', 'gym', 'day', 1, { stat: 'guts', time: '7:00 AM', auto: 'workout', prio: 'high' }),
+    r('dm-water', 'Drink water', 'self', 'day', 1, { stat: 'guts', time: '11:00 AM', prio: 'high' }),
+    r('dm-care', 'Apply sunscreen', 'self', 'day', 1, { time: '8:45 AM', prio: 'medium' }),
     r('dm-read', 'Read a book', 'lit', 'day', 1, { stat: 'knowledge' }),
     r('dm-bed', 'Bedtime story', 'bed', 'day', 1, { stat: 'kindness' }),
     r('dm-write', 'Story writing time', 'write', 'week', 3, { time: '9:00 PM' }),
