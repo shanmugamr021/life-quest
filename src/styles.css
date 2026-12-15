@@ -139,3 +139,4 @@ h3.sub{font-size:28px;margin:28px 0 4px}
 .wk{display:flex;gap:4px;margin-top:6px}.wk button{width:30px;min-height:30px;height:30px;padding:0;font-size:13px;font-weight:800;background:#2a2a30;color:var(--ink)}
 .wk button.on{background:var(--red)}.wk button:disabled{opacity:.3}
 .tdf{display:grid;gap:10px;max-width:720px}.tdf label{display:grid;gap:2px}.tdf .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.linkimp{background:var(--pan);border-left:6px solid var(--yel);padding:12px 16px;display:grid;gap:8px}.linkimp p{margin:0}.linkimp .row{display:flex;gap:10px;flex-wrap:wrap}

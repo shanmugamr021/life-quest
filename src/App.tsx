@@ -4,7 +4,8 @@ import { CONFIDANTS, STATS, type Entry, type RecKind, type StatId } from './data
 import { Gym } from './Gym'
 import { Todo } from './Todo'
 import { Overview } from './Overview'
-import { Records } from './Records'
+import { importText, Records } from './Records'
+import { clearImport, decodeImport, describeImport, pendingImport } from './linkImport'
 import { addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
 import { folderUrl, isSyncing, resumeSync, useSyncState } from './sync/driveSync'
 import { getApiKey, linkJournal, refreshJournal, setApiKey, useJournal } from './sync/journal'
@@ -49,6 +50,32 @@ function Login() {
         {clientId && !clientIdIsBuiltIn() && <button className="b g" onClick={() => setClientId('')}>Change client ID</button>}
       </div>
     </main>
+  )
+}
+
+/** Asks once before importing what an import link brought, then says what happened. */
+function LinkImport() {
+  const [text, setText] = useState('')
+  const [what, setWhat] = useState('')
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    const data = pendingImport()
+    if (!data) return
+    decodeImport(data).then(t => { setText(t); setWhat(describeImport(t)) })
+      .catch(() => { clearImport(); setMsg("That import link didn't open: it may have been cut short. Ask for it again.") })
+  }, [])
+  if (!text && !msg) return null
+  return (
+    <div className="linkimp" role="status">
+      {msg ? <><p>{msg}</p><button className="b g sm" onClick={() => setMsg('')}>Close</button></>
+        : <>
+          <p>This link brings {what}. Import it into your Life Quest? Records already here are updated, not doubled.</p>
+          <div className="row">
+            <button className="b" onClick={() => { let m: string; try { m = importText(text, 'import link') } catch (e) { m = `Couldn't import it: ${(e as Error).message}` } clearImport(); setText(''); setMsg(m) }}>Import</button>
+            <button className="b g" onClick={() => { clearImport(); setText('') }}>Not now</button>
+          </div>
+        </>}
+    </div>
   )
 }
 
@@ -97,6 +124,7 @@ function Dashboard() {
   return (
     <>
       <SyncBar />
+      <LinkImport />
       <nav className="scroll" aria-label="Sections">
         {[['todo', 'To-do'], ['overview', 'Dashboard'], ['trackers', 'Trackers'], ['gym', 'Gym'], ['stats', 'Stats'], ['journal', 'Journal'], ['story', 'Main story'], ['calendar', 'Calendar'], ['confidants', 'Confidants'], ['log', 'Log'], ['history', 'History']].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}
         <button className="b g sm" disabled={!canUndo()} onClick={undo}>Undo</button>

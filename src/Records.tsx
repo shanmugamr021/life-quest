@@ -140,40 +140,43 @@ function Chapters({ rec }: { rec: Rec }) {
   )
 }
 
+/** Import one file's text (any format the Import box takes). Returns what happened, in a sentence. */
+export function importText(text: string, name: string): string {
+  const lib = text.trim().startsWith('{') ? (() => { try { const j = JSON.parse(text); return looksLikeLibrary(j) ? j : null } catch { return null } })() : null
+  if (lib) {
+    const recs = fromLibrary(lib)
+    const r = importRecords(recs, 'story library')
+    return `My writing: ${recs.length} stories, ${recs.reduce((a, x) => a + (x.chapters?.length ?? 0), 0)} chapters with their full text. ${r.added} added, ${r.updated} updated.`
+  } else if (/\.json$/i.test(name) || text.trim().startsWith('{')) {
+    const s = fromStarter(text)
+    const r = importRecords(s.records ?? [], name, { story: s.story, agenda: s.agenda, gym: s.gym, routines: s.routines })
+    return `Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}${s.gym ? `, your ${s.gym.days.length}-day gym plan` : ''}${s.routines?.length ? ` and ${s.routines.length} to-do items` : ''}.`
+  } else if (looksLikeBookmory(text)) {
+    const recs = fromBookmory(text)
+    const r = importRecords(recs, 'Bookmory export')
+    return `Bookmory: ${recs.filter(x => x.status === 'finished').length} finished, ${recs.filter(x => x.status === 'reading').length} reading, ${recs.filter(x => x.status === 'to read').length} to read. ${r.added} added, ${r.updated} updated.`
+  } else if (looksLikeInterviews(text)) {
+    const recs = fromInterviews(text)
+    const r = importRecords(recs, 'interview sheet')
+    return `Interviews: ${r.added} added, ${r.updated} updated.`
+  } else if (looksLikeNetflix(text)) {
+    const recs = fromNetflix(text)
+    const r = importRecords(recs, 'Netflix viewing activity')
+    return `Netflix: ${recs.filter(x => x.progress).length} series and ${recs.filter(x => !x.progress).length} movies. ${r.added} added, ${r.updated} updated.`
+  } else if (looksLikeList(text)) {
+    const recs = fromList(text)
+    const r = importRecords(recs, name)
+    return `${recs.filter(x => x.kind === 'watch').length} movies and shows, ${recs.filter(x => x.kind === 'game').length} games. ${r.added} added, ${r.updated} updated.`
+  } else return 'This file is not one I know: try a Bookmory export, a Netflix viewing activity CSV, a list with a Title column, an interview sheet CSV or a Life Quest starter file.'
+}
+
 function Importer() {
   const [msg, setMsg] = useState('')
   async function pick(file: File | undefined) {
     if (!file) return
     setMsg('Reading…')
-    try {
-      const text = await file.text()
-      const lib = text.trim().startsWith('{') ? (() => { try { const j = JSON.parse(text); return looksLikeLibrary(j) ? j : null } catch { return null } })() : null
-      if (lib) {
-        const recs = fromLibrary(lib)
-        const r = importRecords(recs, 'story library')
-        setMsg(`My writing: ${recs.length} stories, ${recs.reduce((a, x) => a + (x.chapters?.length ?? 0), 0)} chapters with their full text. ${r.added} added, ${r.updated} updated.`)
-      } else if (/\.json$/i.test(file.name) || text.trim().startsWith('{')) {
-        const s = fromStarter(text)
-        const r = importRecords(s.records ?? [], file.name, { story: s.story, agenda: s.agenda, gym: s.gym, routines: s.routines })
-        setMsg(`Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}${s.gym ? `, your ${s.gym.days.length}-day gym plan` : ''}${s.routines?.length ? ` and ${s.routines.length} to-do items` : ''}.`)
-      } else if (looksLikeBookmory(text)) {
-        const recs = fromBookmory(text)
-        const r = importRecords(recs, 'Bookmory export')
-        setMsg(`Bookmory: ${recs.filter(x => x.status === 'finished').length} finished, ${recs.filter(x => x.status === 'reading').length} reading, ${recs.filter(x => x.status === 'to read').length} to read. ${r.added} added, ${r.updated} updated.`)
-      } else if (looksLikeInterviews(text)) {
-        const recs = fromInterviews(text)
-        const r = importRecords(recs, 'interview sheet')
-        setMsg(`Interviews: ${r.added} added, ${r.updated} updated.`)
-      } else if (looksLikeNetflix(text)) {
-        const recs = fromNetflix(text)
-        const r = importRecords(recs, 'Netflix viewing activity')
-        setMsg(`Netflix: ${recs.filter(x => x.progress).length} series and ${recs.filter(x => !x.progress).length} movies. ${r.added} added, ${r.updated} updated.`)
-      } else if (looksLikeList(text)) {
-        const recs = fromList(text)
-        const r = importRecords(recs, file.name)
-        setMsg(`${recs.filter(x => x.kind === 'watch').length} movies and shows, ${recs.filter(x => x.kind === 'game').length} games. ${r.added} added, ${r.updated} updated.`)
-      } else setMsg('This file is not one I know: try a Bookmory export, a Netflix viewing activity CSV, a list with a Title column, an interview sheet CSV or a Life Quest starter file.')
-    } catch (e) { setMsg(`Couldn't read that file: ${(e as Error).message}`) }
+    try { setMsg(importText(await file.text(), file.name)) }
+    catch (e) { setMsg(`Couldn't read that file: ${(e as Error).message}`) }
   }
   return (
     <div className="imp">
