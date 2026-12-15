@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { startSync, stopSync } from '../sync/driveSync'
 import { loadForUser } from '../store'
 import { fetchProfile, requestToken } from './googleToken'
-import { isDemo, seedDemo } from '../demo'
+import { freshDemo, isDemo, seedDemo } from '../demo'
 
 export interface User { sub: string; name: string; email: string; picture?: string }
 
@@ -34,7 +34,7 @@ function readUser(): User | null {
 }
 
 let user: User | null = isDemo() ? { sub: 'demo', name: 'Demo player', email: '' } : readUser()
-if (user?.sub === 'demo') { loadForUser('demo'); seedDemo() }
+if (user?.sub === 'demo') { freshDemo(); loadForUser('demo'); seedDemo() }
 else if (user) { loadForUser(user.sub); keepSignedIn(user) }
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(l => l())

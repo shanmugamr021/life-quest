@@ -7,6 +7,16 @@ export const isDemo = () => { try { return new URLSearchParams(location.search).
 
 const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
+/** Bump when the demo data changes, so a browser that kept old demo data gets the new set. */
+const DEMO_VERSION = '3'
+export function freshDemo() {
+  try {
+    if (localStorage.getItem('life-quest-demo-version') === DEMO_VERSION) return
+    localStorage.removeItem('life-quest-data-v1-demo')
+    localStorage.setItem('life-quest-demo-version', DEMO_VERSION)
+  } catch { /* ignore */ }
+}
+
 export function seedDemo() {
   if ((JSON.parse(lifeSnapshot()).records ?? []).length) return
   const gym: GymPlan = { time: '7:00 AM', start: day(-10), days: [
