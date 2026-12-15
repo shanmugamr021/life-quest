@@ -27,7 +27,7 @@ export function Records({ kind, setKind }: { kind: RecKind; setKind: (k: RecKind
         <h2>Trackers</h2>
         <div className="tabs" role="tablist">
           {KINDS.map(k => (
-            <button key={k.id} role="tab" aria-selected={k.id === kind} className={k.id === kind ? 'on' : ''} onClick={() => { setKind(k.id); setStatus('all'); setOpen(null); setN(30) }}>
+            <button key={k.id} role="tab" aria-selected={k.id === kind} className={k.id === kind ? 'on' : ''} onClick={() => { setKind(k.id); setStatus('all'); setQ(''); setOpen(null); setN(30) }}>
               {k.name} <span>{(life.records ?? []).filter(r => r.kind === k.id).length}</span>
             </button>))}
         </div>
