@@ -146,3 +146,29 @@ h3.sub{font-size:28px;margin:28px 0 4px}
 .tdl .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:end}
 .tdl li.skip{border-left-color:#555}.tdl li.skip .tx b{color:var(--mut)}
 @media(max-width:560px){.tdl li{grid-template-columns:44px minmax(0,1fr)}.tdl .acts{grid-column:2;justify-content:start}}
+/* Sections, one at a time, with a 3D swing in */
+nav a[aria-current=page]{background:var(--red)}
+.view{transform-origin:0 40%;animation:swing .55s cubic-bezier(.2,.8,.2,1)}
+@keyframes swing{from{opacity:0;transform:perspective(1400px) rotateY(-16deg) translate3d(48px,0,-140px)}}
+/* Home: stat cube and section deck */
+.hr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:center}
+.cube-wrap{--h:75px;width:calc(var(--h) * 2);height:calc(var(--h) * 2);perspective:700px}
+.cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:spin 16s linear infinite}
+.cube .f{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:var(--blk);color:var(--ink);border:4px solid var(--ink);backface-visibility:hidden}
+.cube .f small{font-weight:800;font-size:13px;color:var(--yel)}.cube .f b{font:400 46px/1 Anton,Impact,sans-serif}
+.cube .f0{transform:translateZ(var(--h))}.cube .f1{transform:rotateY(90deg) translateZ(var(--h))}.cube .f2{transform:rotateY(180deg) translateZ(var(--h))}
+.cube .f3{transform:rotateY(-90deg) translateZ(var(--h))}.cube .f4{transform:rotateX(90deg) translateZ(var(--h))}.cube .f5{transform:rotateX(-90deg) translateZ(var(--h))}
+.cube .f0{background:var(--red)}
+@keyframes spin{from{transform:rotateX(-18deg) rotateY(0)}50%{transform:rotateX(18deg) rotateY(180deg)}to{transform:rotateX(-18deg) rotateY(360deg)}}
+.deckband{background:var(--blk)}
+.deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;perspective:1200px}
+.dk{display:grid;gap:4px;align-content:start;min-height:150px;padding:16px 18px;background:var(--pan);color:var(--ink);text-decoration:none;border-top:6px solid var(--red);animation:flip .6s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 45ms)}
+.dk .no{font:400 30px/1 Anton,Impact,sans-serif;color:var(--red)}.dk b{font-size:22px}
+.dk .fact{margin-top:auto;padding-top:8px;font-weight:800;color:var(--yel);font-size:14px}
+.dk:hover,.dk:focus-visible{background:#222228}
+@keyframes flip{from{opacity:0;transform:rotateX(-70deg) translateY(30px)}}
+/* Cards lean toward the mouse */
+.tilt,.tile,.gd{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,background .15s}
+.dk{transform-style:preserve-3d}
+@media(max-width:760px){.hr{grid-template-columns:minmax(0,1fr)}.cube-wrap{--h:60px;justify-self:center}.cube .f b{font-size:36px}}
+@media(prefers-reduced-motion:reduce){.view,.dk,.cube{animation:none!important}.cube{transform:rotateX(-18deg) rotateY(-30deg)}}

@@ -112,27 +112,118 @@ function SyncBar() {
   )
 }
 
+const VIEWS = [
+  ['home', 'Home', 'Your day, your completion and every area at a glance.'],
+  ['todo', 'To-do', 'Daily, weekly and one-time goals, plus wake-up and bedtime.'],
+  ['overview', 'Dashboard', 'Every area of life in one view.'],
+  ['trackers', 'Trackers', 'Books, writing, movies and anime, games, interviews and more.'],
+  ['gym', 'Gym', 'Your split, what is next, and today\'s session log.'],
+  ['stats', 'Stats', 'Knowledge, Guts, Proficiency, Kindness and Charm.'],
+  ['journal', 'Journal', 'The daily journal and what it added.'],
+  ['story', 'Main story', 'The job switch, objective by objective.'],
+  ['calendar', 'Calendar', 'This week, day by day.'],
+  ['confidants', 'Confidants', 'Every channel of your life and its rank.'],
+  ['log', 'Log', 'Write down what you did.'],
+  ['history', 'History', 'Every change, newest first.'],
+] as const
+type View = typeof VIEWS[number][0]
+const readView = (): View => { const h = location.hash.slice(1); return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** One section at a time, picked from the nav or the home deck; the address (#todo, #gym…) keeps your place. */
+function useView() {
+  const [v, setV] = useState<View>(readView)
+  useEffect(() => {
+    const f = () => { setV(readView()); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', f)
+    return () => window.removeEventListener('hashchange', f)
+  }, [])
+  return v
+}
+const goView = (v: View) => { if (location.hash.slice(1) !== v) location.hash = v }
+
+/** Cards lean toward the mouse, in 3D. Off for touch and for reduced motion. */
+function useTilt() {
+  useEffect(() => {
+    if (reduced()) return
+    const sel = '.tilt,.tile,.gd'
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const el = (e.target as Element).closest?.(sel) as HTMLElement | null
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      el.style.setProperty('--rx', `${(0.5 - (e.clientY - r.top) / r.height) * 10}deg`)
+      el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`)
+    }
+    const out = (e: PointerEvent) => {
+      const el = (e.target as Element).closest?.(sel) as HTMLElement | null
+      if (el && !el.contains(e.relatedTarget as Node | null)) { el.style.removeProperty('--rx'); el.style.removeProperty('--ry') }
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerout', out)
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerout', out) }
+  }, [])
+}
+
 function Dashboard() {
   useAutoResume()
-  const life = useLife()
+  useTilt()
+  const view = useView()
   const [now, setNow] = useState(new Date())
   const [kind, setKind] = useState<RecKind>('book')
-  const goKind = (k: RecKind) => { if (k !== 'workout') setKind(k); requestAnimationFrame(() => document.getElementById(k === 'workout' ? 'gym' : 'trackers')?.scrollIntoView()) }
+  const goKind = (k: RecKind) => { if (k !== 'workout') setKind(k); goView(k === 'workout' ? 'gym' : 'trackers') }
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t) }, [])
-  const pct = completion(life)
-  const next = life.story.find(o => o.when && !o.done && new Date(o.when) > now) ?? life.story.find(o => !o.done)
-  let when = next?.detail ?? ''
-  if (next?.when) { const h = Math.round((new Date(next.when).getTime() - now.getTime()) / 36e5); if (h > 0) when += h < 48 ? ` · in ${h} hours` : ` · in ${Math.round(h / 24)} days` }
+  const life = useLife()
 
   return (
     <>
       <SyncBar />
       <LinkImport />
       <nav className="scroll" aria-label="Sections">
-        {[['todo', 'To-do'], ['overview', 'Dashboard'], ['trackers', 'Trackers'], ['gym', 'Gym'], ['stats', 'Stats'], ['journal', 'Journal'], ['story', 'Main story'], ['calendar', 'Calendar'], ['confidants', 'Confidants'], ['log', 'Log'], ['history', 'History']].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}
+        {VIEWS.map(([h, t]) => <a key={h} href={`#${h}`} aria-current={view === h ? 'page' : undefined}>{t}</a>)}
         <button className="b g sm" disabled={!canUndo()} onClick={undo}>Undo</button>
       </nav>
+      <main className="view" key={view}>
+        {view === 'home' && <Home now={now} />}
+        {view === 'todo' && <Todo />}
+        {view === 'overview' && <Overview go={goKind} />}
+        {view === 'trackers' && <Records kind={kind} setKind={setKind} />}
+        {view === 'gym' && <Gym />}
+        {view === 'stats' && <Stats />}
+        {view === 'journal' && <Journal />}
+        {view === 'story' && <Story />}
+        {view === 'calendar' && <Calendar now={now} />}
+        {view === 'confidants' && <Confidants />}
+        {view === 'log' && <LogForm />}
+        {view === 'history' && <History log={life.log} />}
+      </main>
+      <footer className="band"><div className="wrap">Life Quest saves to the Life Quest folder in your Google Drive: life.json (stats, trackers, story and calendar), activity-log.csv and a daily copy in Backups.</div></footer>
+    </>
+  )
+}
 
+/** The front page: date, a turning 3D cube of your stats, completion, and a deck of every section. */
+function Home({ now }: { now: Date }) {
+  const life = useLife()
+  const pct = completion(life)
+  const next = life.story.find(o => o.when && !o.done && new Date(o.when) > now) ?? life.story.find(o => !o.done)
+  let when = next?.detail ?? ''
+  if (next?.when) { const h = Math.round((new Date(next.when).getTime() - now.getTime()) / 36e5); if (h > 0) when += h < 48 ? ` · in ${h} hours` : ` · in ${Math.round(h / 24)} days` }
+  const t = ymd(now)
+  const rts = life.routines ?? []
+  const onceLeft = rts.filter(r => r.per === 'once' && !r.done.length).length
+  const dailyLeft = rts.filter(r => r.per === 'day' && !r.done.includes(t) && !r.skipped?.includes(t)).length
+  const facts: Partial<Record<View, string>> = {
+    todo: rts.length ? `${dailyLeft} daily left today · ${onceLeft} one-time` : 'Import your starter file',
+    trackers: `${(life.records ?? []).length} records`,
+    gym: life.gym ? `${life.gym.days.length}-day split` : 'No plan yet',
+    stats: STATS.map(s => `${s.name.slice(0, 3)} ${life.stats[s.id].rank}`).join(' · '),
+    story: `${life.story.filter(o => o.done).length} of ${life.story.length} cleared`,
+    confidants: `${CONFIDANTS.length} channels`,
+    history: `${life.log.length} changes`,
+  }
+  const faces = [['Done', `${pct}%`], ...STATS.map(s => [s.name, `R${life.stats[s.id].rank}`])]
+  return (
+    <>
       <header className="hero band">
         <div className="wrap hg">
           <div className="date">
@@ -140,61 +231,76 @@ function Dashboard() {
             <div className="dw">{DN[now.getDay()]}</div>
             <p>Every area of life, ranked and ticked off.</p>
           </div>
-          <div className="card">
-            <div className="lab">Overall completion</div>
-            <div className="pct">{pct}%</div>
-            <div className="meter"><i style={{ width: `${pct}%` }} /></div>
-            <div className="next">Next on the main story<b>{next ? next.title : 'All objectives cleared'}</b>{when}</div>
+          <div className="hr">
+            <div className="cube-wrap" aria-hidden="true">
+              <div className="cube">{faces.map(([a, b], i) => <div key={a} className={`f f${i}`}><small>{a}</small><b>{b}</b></div>)}</div>
+            </div>
+            <div className="card">
+              <div className="lab">Overall completion</div>
+              <div className="pct">{pct}%</div>
+              <div className="meter"><i style={{ width: `${pct}%` }} /></div>
+              <div className="next">Next on the main story<b>{next ? next.title : 'All objectives cleared'}</b>{when}</div>
+            </div>
           </div>
         </div>
       </header>
-
-      <Todo />
-      <Overview go={goKind} />
-      <Records kind={kind} setKind={setKind} />
-      <Gym />
-
-      <section className="band" id="stats">
+      <section className="band deckband">
         <div className="wrap">
-          <h2>Social stats</h2>
-          <div className="stats">
-            {STATS.map(s => { const v = life.stats[s.id]; return (
-              <div className="st" key={s.id}>
-                <h3>{s.name}</h3>
-                <div className="rk">Rank {v.rank}: {s.ranks[v.rank - 1]}</div>
-                <div className="pips">{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= v.rank ? 'on' : ''} />)}</div>
-                <div className="ptbar"><i style={{ width: `${v.rank >= 5 ? 100 : v.pts * 10}%` }} /></div>
-                <div className="small">{v.rank >= 5 ? 'Max rank' : `${v.pts} of 10 points to the next rank`}</div>
-                <div className="src">{s.src}</div>
-                <div className="row"><button className="b" onClick={() => statPoint(s.id, 1)}>+1 point</button><button className="b g" aria-label={`Remove a point from ${s.name}`} onClick={() => statPoint(s.id, -1)}>−1</button></div>
-              </div>) })}
-          </div>
-          <p className="small">Starting ranks are a first guess. 10 points ranks a stat up.</p>
-        </div>
-      </section>
-
-      <Journal />
-      <Story />
-      <Calendar now={now} />
-
-      <section className="band" id="confidants">
-        <div className="wrap">
-          <h2>Confidants</h2>
-          <div className="cg">
-            {CONFIDANTS.map(c => { const r = life.conf[c.id] ?? 1; return (
-              <div className="cf" key={c.id}>
-                <div className={`n ${r >= 10 ? 'max' : ''}`}>{r >= 10 ? 'MAX' : r}</div>
-                <div><b>{c.name}</b><span className="ar">{c.arcana} · rank {r} of 10</span><div className="bar"><i style={{ width: `${r * 10}%` }} /></div></div>
-                <div className="ctl"><button aria-label={`Lower ${c.name}`} onClick={() => confRank(c.id, -1)}>−</button><button className="up" aria-label={`Raise ${c.name}`} onClick={() => confRank(c.id, 1)}>+</button></div>
-              </div>) })}
+          <div className="deck">
+            {VIEWS.filter(v => v[0] !== 'home').map(([id, name, blurb], i) => (
+              <a key={id} href={`#${id}`} className="dk tilt" style={{ '--i': i } as React.CSSProperties}>
+                <span className="no">{String(i + 1).padStart(2, '0')}</span>
+                <b>{name}</b>
+                <span className="small">{blurb}</span>
+                {facts[id] && <span className="fact">{facts[id]}</span>}
+              </a>))}
           </div>
         </div>
       </section>
-
-      <LogForm />
-      <History log={life.log} />
-      <footer className="band"><div className="wrap">Life Quest saves to the Life Quest folder in your Google Drive: life.json (stats, trackers, story and calendar), activity-log.csv and a daily copy in Backups.</div></footer>
     </>
+  )
+}
+
+function Stats() {
+  const life = useLife()
+  return (
+    <section className="band" id="stats">
+      <div className="wrap">
+        <h2>Social stats</h2>
+        <div className="stats">
+          {STATS.map(s => { const v = life.stats[s.id]; return (
+            <div className="st tilt" key={s.id}>
+              <h3>{s.name}</h3>
+              <div className="rk">Rank {v.rank}: {s.ranks[v.rank - 1]}</div>
+              <div className="pips">{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= v.rank ? 'on' : ''} />)}</div>
+              <div className="ptbar"><i style={{ width: `${v.rank >= 5 ? 100 : v.pts * 10}%` }} /></div>
+              <div className="small">{v.rank >= 5 ? 'Max rank' : `${v.pts} of 10 points to the next rank`}</div>
+              <div className="src">{s.src}</div>
+              <div className="row"><button className="b" onClick={() => statPoint(s.id, 1)}>+1 point</button><button className="b g" aria-label={`Remove a point from ${s.name}`} onClick={() => statPoint(s.id, -1)}>−1</button></div>
+            </div>) })}
+        </div>
+        <p className="small">Starting ranks are a first guess. 10 points ranks a stat up.</p>
+      </div>
+    </section>
+  )
+}
+
+function Confidants() {
+  const life = useLife()
+  return (
+    <section className="band" id="confidants">
+      <div className="wrap">
+        <h2>Confidants</h2>
+        <div className="cg">
+          {CONFIDANTS.map(c => { const r = life.conf[c.id] ?? 1; return (
+            <div className="cf" key={c.id}>
+              <div className={`n ${r >= 10 ? 'max' : ''}`}>{r >= 10 ? 'MAX' : r}</div>
+              <div><b>{c.name}</b><span className="ar">{c.arcana} · rank {r} of 10</span><div className="bar"><i style={{ width: `${r * 10}%` }} /></div></div>
+              <div className="ctl"><button aria-label={`Lower ${c.name}`} onClick={() => confRank(c.id, -1)}>−</button><button className="up" aria-label={`Raise ${c.name}`} onClick={() => confRank(c.id, 1)}>+</button></div>
+            </div>) })}
+        </div>
+      </div>
+    </section>
   )
 }
 

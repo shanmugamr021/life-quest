@@ -1,6 +1,6 @@
 # Life Quest
 
-A Persona-style life tracker: a to-do list of recurring goals and one-time tasks, a master dashboard across every area and channel, trackers (my writing, with every chapter in full; books with chapter notes and reviews, movies and anime, games, gym sessions, interviews, events, projects, certifications), five social stats, fifteen confidants, the job switch as the main story, a weekly calendar, a daily log and a full history of every change. React + Vite, no backend.
+A Persona-style life tracker: a to-do list of recurring goals and one-time tasks, a master dashboard across every area and channel, trackers (my writing, with every chapter in full; books with chapter notes and reviews, movies and anime, games, gym sessions, interviews, events, projects, certifications), five social stats, fifteen confidants, the job switch as the main story, a weekly calendar, a daily log and a full history of every change. Each area is its own section, switched from the top bar or the home deck (the address keeps your place, like #todo or #gym); the home page has a turning 3D cube of your stats, and cards tilt in 3D under the mouse. Motion turns off when your device asks for reduced motion. React + Vite, no backend.
 
 - **Sign-in:** Google, the same way as Interview Quest (Google Identity Services token flow, `drive.file` scope only).
 - **Records:** saved to a **Life Quest** folder in your Google Drive:
