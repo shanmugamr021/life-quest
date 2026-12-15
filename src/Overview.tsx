@@ -20,6 +20,7 @@ export function Overview({ go }: { go: (k: RecKind) => void }) {
       case 'interview': return `${t.done} attended · ${t.active.length} coming up`
       case 'project': return `${t.active.length} active · ${t.done} shipped`
       case 'cert': return `${t.done} earned · ${t.active.length} preparing`
+      case 'workout': { const w = recs.filter(r => r.kind === 'workout' && r.status === 'done' && (Date.now() - new Date((r.date ?? '') + 'T00:00:00').getTime()) < 7 * 864e5).length; return `${w} in the last 7 days · ${life.gym?.days.length ?? 0}-day plan` }
       case 'event': return `${t.done} attended · ${t.active.length} planned`
       default: return `${t.done} done · ${t.active.length} on now`
     }

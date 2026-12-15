@@ -1,6 +1,6 @@
 // The one record of everything: kept per Google account in this browser, and mirrored to Drive by sync/driveSync.ts.
 import { useSyncExternalStore } from 'react'
-import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
+import { CONFIDANTS, kindInfo, seed, STATS, type AgendaItem, type Entry, type EntryKind, type GymDay, type GymPlan, type JournalDay, type Life, type Objective, type Rec, type RecKind, type StatId } from './data'
 
 const KEY = (sub: string) => `life-quest-data-v1-${sub}`
 let sub = ''
@@ -138,7 +138,8 @@ export function mergeLife(raw: string) {
   const recs = new Map<string, Rec>()
   for (const r of [...(life.records ?? []), ...(remote.records ?? [])]) { const o = recs.get(r.id); if (!o || r.updatedAt > o.updatedAt) recs.set(r.id, r) }
   const removed = new Set(log.filter(e => e.kind === 'record' && e.note?.startsWith('removed:')).map(e => e.note!.slice(8)))
-  life = { ...base, log, records: [...recs.values()].filter(r => !removed.has(r.id)), journal: j ? { ...j, applied } : undefined }
+  const gym = (life.gym?.updatedAt ?? 0) >= (remote.gym?.updatedAt ?? 0) ? life.gym ?? remote.gym : remote.gym
+  life = { ...base, log, records: [...recs.values()].filter(r => !removed.has(r.id)), gym, journal: j ? { ...j, applied } : undefined }
   persist(); emit()
 }
 
@@ -203,7 +204,7 @@ export const today = () => { const d = new Date(); return `${d.getFullYear()}-${
 
 /** Add or update one record inside a draft life. A record that becomes done earns +1 to its stat. */
 function upsertInto(l: Life, inp: Partial<Rec> & { kind: RecKind; title: string; chapter?: { title: string; note?: string } }, at: string, from: string) {
-  if (!inp.kind || !inp.title || !(['writing', 'book', 'watch', 'game', 'interview', 'event', 'project', 'cert'] as string[]).includes(inp.kind)) return
+  if (!inp.kind || !inp.title || !(['writing', 'book', 'watch', 'game', 'workout', 'interview', 'event', 'project', 'cert'] as string[]).includes(inp.kind)) return
   const info = kindInfo(inp.kind)
   l.records ??= []
   const old = findRec(l.records, inp)
@@ -268,7 +269,7 @@ export function removeChapter(id: string, chId: string) {
 }
 
 /** Bring in many records at once (Bookmory export, interview sheet, starter file). Your own reviews and chapter notes are kept. */
-export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[] } = {}) {
+export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: string })[], source: string, extra: { story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan } = {}) {
   let added = 0, updated = 0
   change('record', `Imported from ${source}`, l => {
     l.records ??= []
@@ -289,9 +290,10 @@ export function importRecords(recs: (Partial<Rec> & { kind: RecKind; title: stri
     }
     for (const o of extra.story ?? []) { const i = l.story.findIndex(x => x.id === o.id); if (i >= 0) l.story[i] = { ...l.story[i], ...o, done: l.story[i].done || o.done }; else { const b = l.story.findIndex(x => x.boss); b >= 0 && !o.boss ? l.story.splice(b, 0, o) : l.story.push(o) } }
     for (const a of extra.agenda ?? []) if (!l.agenda.some(x => x.date === a.date && x.title === a.title)) l.agenda.push({ ...a, id: a.id ?? uid() })
+    if (extra.gym?.days.length) l.gym = { ...extra.gym, updatedAt: Date.now() }
   })
   const last = life.log[life.log.length - 1]
-  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '')
+  last.text = `Imported from ${source}: ${added} added, ${updated} updated` + (extra.story?.length ? `, ${extra.story.length} objectives` : '') + (extra.agenda?.length ? `, ${extra.agenda.length} calendar items` : '') + (extra.gym?.days.length ? `, gym plan of ${extra.gym.days.length} days` : '')
   persist(); emit()
   return { added, updated }
 }
@@ -307,4 +309,25 @@ export function putChapters(id: string, chs: { title: string; text: string; stat
     if (t.kind === 'writing') t.progress = t.chapters.length
     t.updatedAt = Date.now()
   }, { confidant: kindInfo(r.kind).conf })
+}
+
+/** Replace the gym plan (from a starter file or the plan editor). */
+export function setGymPlan(plan: GymPlan) {
+  change('confidant', `Gym plan saved: ${plan.days.map(d => d.focus).join(', ')}`, l => { l.gym = { ...plan, updatedAt: Date.now() } }, { confidant: 'gym' })
+}
+
+export interface SetLog { name: string; done: boolean; weight?: string; note?: string; sets?: number; reps?: string }
+/** Log one gym session against a plan day. Each exercise becomes a line on the session, and the session earns Guts +1. */
+export function logWorkout(day: GymDay, date: string, sets: SetLog[], note: string) {
+  const did = sets.filter(x => x.done)
+  const title = `${day.name} · ${day.focus}`
+  const id = 'wo-' + date + '-' + day.id
+  const old = life.records?.find(x => x.id === id)
+  change('record', `Gym: ${title} on ${date}, ${did.length} of ${sets.length} exercises${old ? ' (updated)' : ' · Guts +1'}`, l => {
+    l.records ??= []
+    const chapters = sets.map((x, i) => ({ id: `${id}-${i}`, title: x.name, at: date, status: x.done ? 'done' : 'skipped', note: [x.sets ? `${x.sets}x${x.reps ?? ''}` : x.reps ?? '', x.weight ? `${x.weight}` : '', x.note ?? ''].filter(Boolean).join(' · ') || undefined }))
+    const rec: Rec = { id, kind: 'workout', title, sub: day.name, status: did.length ? 'done' : 'skipped', date, notes: note.slice(0, 2000) || undefined, progress: did.length, total: sets.length, chapters, updatedAt: Date.now() }
+    const i = l.records.findIndex(x => x.id === id)
+    if (i >= 0) l.records[i] = rec; else { l.records.push(rec); if (did.length) bump(l, 'guts', 1) }
+  }, { confidant: 'gym', stat: old || !did.length ? undefined : 'guts', note: note.slice(0, 1000) || undefined })
 }

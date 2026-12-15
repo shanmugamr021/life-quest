@@ -1,7 +1,7 @@
 // The trackers: books (with chapter notes and reviews), watched, games, interviews, events, projects and certifications.
 import { useMemo, useState, type FormEvent } from 'react'
 import { KINDS, kindInfo, words, type Chapter, type Rec, type RecKind } from './data'
-import { fromBookmory, fromInterviews, fromStarter, looksLikeBookmory, looksLikeInterviews } from './importers'
+import { fromBookmory, fromInterviews, fromList, fromNetflix, fromStarter, looksLikeBookmory, looksLikeInterviews, looksLikeList, looksLikeNetflix } from './importers'
 import { addChapter, importRecords, putChapters, removeChapter, removeRecord, saveRecord, today, useLife } from './store'
 
 const stars = (n?: number) => n === undefined ? '' : '★'.repeat(Math.floor(n)) + (n % 1 >= 0.5 ? '½' : '')
@@ -149,8 +149,8 @@ function Importer() {
       const text = await file.text()
       if (/\.json$/i.test(file.name) || text.trim().startsWith('{')) {
         const s = fromStarter(text)
-        const r = importRecords(s.records ?? [], file.name, { story: s.story, agenda: s.agenda })
-        setMsg(`Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}.`)
+        const r = importRecords(s.records ?? [], file.name, { story: s.story, agenda: s.agenda, gym: s.gym })
+        setMsg(`Added ${r.added} and updated ${r.updated} records${s.story?.length ? `, plus ${s.story.length} main story objectives` : ''}${s.agenda?.length ? ` and ${s.agenda.length} calendar items` : ''}${s.gym ? `, and your ${s.gym.days.length}-day gym plan` : ''}.`)
       } else if (looksLikeBookmory(text)) {
         const recs = fromBookmory(text)
         const r = importRecords(recs, 'Bookmory export')
@@ -159,13 +159,21 @@ function Importer() {
         const recs = fromInterviews(text)
         const r = importRecords(recs, 'interview sheet')
         setMsg(`Interviews: ${r.added} added, ${r.updated} updated.`)
-      } else setMsg('This file is not a Bookmory export, an interview sheet CSV or a Life Quest starter file.')
+      } else if (looksLikeNetflix(text)) {
+        const recs = fromNetflix(text)
+        const r = importRecords(recs, 'Netflix viewing activity')
+        setMsg(`Netflix: ${recs.filter(x => x.progress).length} series and ${recs.filter(x => !x.progress).length} movies. ${r.added} added, ${r.updated} updated.`)
+      } else if (looksLikeList(text)) {
+        const recs = fromList(text)
+        const r = importRecords(recs, file.name)
+        setMsg(`${recs.filter(x => x.kind === 'watch').length} movies and shows, ${recs.filter(x => x.kind === 'game').length} games. ${r.added} added, ${r.updated} updated.`)
+      } else setMsg('This file is not one I know: try a Bookmory export, a Netflix viewing activity CSV, a list with a Title column, an interview sheet CSV or a Life Quest starter file.')
     } catch (e) { setMsg(`Couldn't read that file: ${(e as Error).message}`) }
   }
   return (
     <div className="imp">
       <h3>Import</h3>
-      <p className="small">Books come from Bookmory: export a fresh CSV there (it saves to your Drive), then pick it here. Each import updates status, dates and ratings, adds new books, and keeps your reviews and chapter notes. This also takes your interview sheet saved as CSV, or a Life Quest starter file.</p>
+      <p className="small">Books come from Bookmory: export a fresh CSV there (it saves to your Drive), then pick it here. Each import updates status, dates and ratings, adds new books, and keeps your reviews and chapter notes. Movies, anime and games: pick Netflix's viewing activity CSV, or any list with a Title column and any of Type (movie, anime, series, game), Status, Date, Rating, Platform. It also takes your interview sheet saved as CSV, or a Life Quest starter file.</p>
       <label className="b g filebtn">Choose a file<input type="file" accept=".csv,.json,text/csv,application/json" onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
       <p className="small" role="status">{msg}</p>
     </div>

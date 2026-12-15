@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
 import { CONFIDANTS, STATS, type Entry, type RecKind, type StatId } from './data'
+import { Gym } from './Gym'
 import { Overview } from './Overview'
 import { Records } from './Records'
 import { addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
@@ -85,7 +86,7 @@ function Dashboard() {
   const life = useLife()
   const [now, setNow] = useState(new Date())
   const [kind, setKind] = useState<RecKind>('book')
-  const goKind = (k: RecKind) => { setKind(k); requestAnimationFrame(() => document.getElementById('trackers')?.scrollIntoView()) }
+  const goKind = (k: RecKind) => { if (k !== 'workout') setKind(k); requestAnimationFrame(() => document.getElementById(k === 'workout' ? 'gym' : 'trackers')?.scrollIntoView()) }
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t) }, [])
   const pct = completion(life)
   const next = life.story.find(o => o.when && !o.done && new Date(o.when) > now) ?? life.story.find(o => !o.done)
@@ -96,7 +97,7 @@ function Dashboard() {
     <>
       <SyncBar />
       <nav className="scroll" aria-label="Sections">
-        {[['overview', 'Dashboard'], ['trackers', 'Trackers'], ['stats', 'Stats'], ['journal', 'Journal'], ['story', 'Main story'], ['calendar', 'Calendar'], ['confidants', 'Confidants'], ['log', 'Log'], ['history', 'History']].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}
+        {[['overview', 'Dashboard'], ['trackers', 'Trackers'], ['gym', 'Gym'], ['stats', 'Stats'], ['journal', 'Journal'], ['story', 'Main story'], ['calendar', 'Calendar'], ['confidants', 'Confidants'], ['log', 'Log'], ['history', 'History']].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}
         <button className="b g sm" disabled={!canUndo()} onClick={undo}>Undo</button>
       </nav>
 
@@ -118,6 +119,7 @@ function Dashboard() {
 
       <Overview go={goKind} />
       <Records kind={kind} setKind={setKind} />
+      <Gym />
 
       <section className="band" id="stats">
         <div className="wrap">

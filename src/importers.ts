@@ -1,6 +1,7 @@
 // Turns files you already have into tracker records: a Bookmory CSV export, the interview sheet
-// (downloaded as CSV) or a Life Quest starter file (JSON). Nothing personal lives in this repo.
-import type { AgendaItem, Objective, Rec, RecKind } from './data'
+// (downloaded as CSV), a Netflix viewing activity CSV, any watch or game list with a Title column,
+// or a Life Quest starter file (JSON). Nothing personal lives in this repo.
+import type { AgendaItem, GymPlan, Objective, Rec, RecKind } from './data'
 
 type In = Partial<Rec> & { kind: RecKind; title: string }
 
@@ -85,13 +86,66 @@ export function fromInterviews(text: string): In[] {
   }).filter(Boolean) as In[]
 }
 
-export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[] }
+export interface Starter { records?: In[]; story?: Objective[]; agenda?: (Omit<AgendaItem, 'id'> & { id?: string })[]; gym?: GymPlan }
 export function fromStarter(text: string): Starter {
   const j = JSON.parse(text) as Starter
-  if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda))) throw new Error('This JSON has no records, story or agenda.')
+  if (!j || typeof j !== 'object' || (!Array.isArray(j.records) && !Array.isArray(j.story) && !Array.isArray(j.agenda) && !Array.isArray(j.gym?.days))) throw new Error('This JSON has no records, story, agenda or gym plan.')
   return {
     records: (j.records ?? []).filter(r => r && typeof r.title === 'string' && typeof r.kind === 'string').slice(0, 2000),
     story: (j.story ?? []).filter(o => o && typeof o.id === 'string' && typeof o.title === 'string').map(o => ({ id: o.id, title: o.title, detail: String(o.detail ?? ''), when: o.when, done: Boolean(o.done), doneAt: o.doneAt, boss: Boolean(o.boss) })),
     agenda: (j.agenda ?? []).filter(a => a && typeof a.date === 'string' && typeof a.title === 'string').map(a => ({ date: a.date, time: String(a.time ?? 'Any time'), title: a.title, key: Boolean(a.key) })),
+    gym: gymPlan(j.gym),
   }
+}
+
+/** A gym plan from a starter file: days with exercises, sets and reps. */
+export function gymPlan(g: unknown): GymPlan | undefined {
+  const o = g as GymPlan | undefined
+  if (!o || !Array.isArray(o.days)) return undefined
+  const days = o.days.filter(d => d && typeof d.focus === 'string').slice(0, 14).map((d, i) => ({
+    id: typeof d.id === 'string' ? d.id : `d${i + 1}`, name: String(d.name ?? `Day ${i + 1}`).slice(0, 40), focus: d.focus.slice(0, 80),
+    exercises: (Array.isArray(d.exercises) ? d.exercises : []).filter(e => e && typeof e.name === 'string').slice(0, 30)
+      .map(e => ({ name: e.name.slice(0, 80), sets: typeof e.sets === 'number' ? e.sets : undefined, reps: e.reps === undefined ? undefined : String(e.reps).slice(0, 30) })),
+  }))
+  return days.length ? { days, time: typeof o.time === 'string' ? o.time : undefined, start: typeof o.start === 'string' ? o.start : undefined } : undefined
+}
+
+/** Netflix "viewing activity" download: Title,Date. Episodes of one show become one record with an episode count. */
+export const looksLikeNetflix = (text: string) => { const h = table(text).head; return h.length <= 3 && h[0] === 'title' && h[1] === 'date' }
+export function fromNetflix(text: string): In[] {
+  const { rows } = table(text)
+  const by = new Map<string, { n: number; first: string; last: string; series: boolean }>()
+  for (const r of rows) {
+    const t = clean(r[0]); if (!t) continue
+    const parts = t.split(': ')
+    const series = parts.length > 2 || /season|series|episode|part \d|chapter|limited/i.test(parts.slice(1).join(' '))
+    const name = series ? parts[0] : t
+    const d = mdy(clean(r[1])) ?? isoish(clean(r[1])) ?? ''
+    const o = by.get(name) ?? { n: 0, first: d, last: d, series }
+    o.n++; if (d && (!o.first || d < o.first)) o.first = d; if (d > o.last) o.last = d
+    by.set(name, o)
+  }
+  return [...by].map(([title, o]) => ({ id: 'wt-' + hash(title.toLowerCase()), kind: 'watch' as const, title, sub: o.series ? 'Series (Netflix)' : 'Movie (Netflix)', status: 'watched', date: o.last || undefined, start: o.first || undefined, progress: o.series ? o.n : undefined }))
+}
+const isoish = (s: string): string | undefined => { if (!s) return undefined; const a = mdy(s); if (a) return a; const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`; const n = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/); return n ? `20${n[3]}-${pad(+n[1])}-${pad(+n[2])}` : dmy(s) }
+
+/** Any list you write or export yourself: a Title column, plus any of Type, Status, Date, Rating, Platform, Review.
+ *  Type "game" (or a platform like PS5) makes a game; anything else is a movie, series or anime. */
+export const looksLikeList = (text: string) => { const h = table(text).head; return h.includes('title') && h.some(x => ['type', 'status', 'date', 'rating', 'platform', 'kind', 'watched', 'played'].includes(x)) }
+export function fromList(text: string): In[] {
+  const { rows, col } = table(text)
+  const c = { t: col('title'), ty: Math.max(col('type'), col('kind')), st: col('status'), dt: Math.max(col('date'), col('watched'), col('played')), ra: col('rating'), pf: col('platform'), rv: Math.max(col('review'), col('notes')) }
+  const get = (r: string[], i: number) => (i >= 0 ? clean(r[i]) : '')
+  return rows.map(r => {
+    const title = get(r, c.t); if (!title) return null
+    const type = get(r, c.ty).toLowerCase(), pf = get(r, c.pf)
+    const game = /game|ps[345]|playstation|xbox|switch|steam|pc game/i.test(type + ' ' + pf)
+    const kind: RecKind = game ? 'game' : 'watch'
+    const st = get(r, c.st).toLowerCase()
+    const ok = game ? ['to play', 'playing', 'played', 'finished', 'platinum', 'dropped'] : ['to watch', 'watching', 'watched', 'dropped']
+    const status = ok.includes(st) ? st : st === 'completed' || st === 'done' ? (game ? 'finished' : 'watched') : game ? 'played' : 'watched'
+    let rating = Number(get(r, c.ra)); if (!isFinite(rating) || !get(r, c.ra)) rating = NaN; else if (rating > 5) rating = Math.round(rating) / 2
+    const sub = game ? pf || undefined : [type ? type[0].toUpperCase() + type.slice(1) : '', pf].filter(Boolean).join(' · ') || undefined
+    return { id: (game ? 'gm-' : 'wt-') + hash(title.toLowerCase()), kind, title, sub, status, date: isoish(get(r, c.dt)), rating: isNaN(rating) ? undefined : rating, review: get(r, c.rv) || undefined }
+  }).filter(Boolean) as In[]
 }

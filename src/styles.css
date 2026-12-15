@@ -116,3 +116,16 @@ h3.sub{font-size:28px;margin:28px 0 4px}
 .lnk{background:none;color:var(--ink);padding:0;min-height:32px;text-align:left;text-decoration:underline;text-decoration-color:var(--red);text-underline-offset:4px}
 .ms ol{gap:10px}.read{margin-top:6px}
 .prose{white-space:pre-wrap;background:#f4f1ea;color:#1a1a1a;font:18px/1.75 Georgia,"Noto Serif Tamil","Latha",serif;padding:clamp(16px,4vw,36px);max-width:760px;max-height:75vh;overflow:auto;margin-top:8px}
+.gym{background:#121215}
+.gstat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin-bottom:14px}
+.gstat>div{background:var(--pan);padding:12px 14px;border-top:6px solid var(--red);display:grid;gap:2px}
+.gstat .big{font:400 44px/1 Anton,Impact,sans-serif;color:var(--red)}.gstat .nx span{font-size:20px;font-weight:800;color:var(--yel)}
+.gdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.gd{background:var(--pan);padding:14px 16px;border-left:6px solid #444;display:grid;gap:10px;align-content:start}
+.gd.on{border-left-color:var(--yel)}.gd h3{font-size:26px;margin:0}.gd h3 span{display:block;font:700 16px/1.3 system-ui,sans-serif;color:var(--yel)}
+.gd ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.gd li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.gd li span{color:var(--mut);white-space:nowrap}
+.glog{display:grid;gap:8px}.glog label{display:grid;gap:2px}.glog .gr{display:grid;grid-template-columns:minmax(0,1fr) 72px 84px;gap:6px;align-items:center}
+.glog .ck{display:flex;gap:6px;align-items:center}.glog input{min-height:40px}.glog .row{display:flex;gap:8px}
+.recs details summary{list-style:none;cursor:pointer}.recs details summary::-webkit-details-marker{display:none}
+.sets{margin:0 0 8px;padding-left:22px;display:grid;gap:4px}.sets .sk{opacity:.55}.sets span{color:var(--mut)}

@@ -33,13 +33,14 @@ export interface AgendaItem { id: string; date: string; time: string; title: str
 export type EntryKind = 'log' | 'stat' | 'confidant' | 'story' | 'agenda' | 'journal' | 'record' | 'system'
 
 /** Trackers: every book, watch, game, interview, event, project and certification is one record. */
-export type RecKind = 'writing' | 'book' | 'watch' | 'game' | 'interview' | 'event' | 'project' | 'cert'
+export type RecKind = 'writing' | 'book' | 'watch' | 'game' | 'workout' | 'interview' | 'event' | 'project' | 'cert'
 export interface KindInfo { id: RecKind; name: string; one: string; conf: string; stat: StatId; sub: string; statuses: string[]; done: string[]; active: string[]; unit?: string }
 export const KINDS: KindInfo[] = [
   { id: 'writing', name: 'My writing', one: 'story', conf: 'write', stat: 'charm', sub: 'Language and kind', statuses: ['idea', 'drafting', 'revising', 'submitted', 'published', 'parked'], done: ['submitted', 'published'], active: ['drafting', 'revising'], unit: 'chapters' },
   { id: 'book', name: 'Books', one: 'book', conf: 'lit', stat: 'knowledge', sub: 'Author', statuses: ['to read', 'reading', 'finished', 'dropped'], done: ['finished'], active: ['reading'], unit: 'pages' },
   { id: 'watch', name: 'Watched', one: 'movie or show', conf: 'anime', stat: 'kindness', sub: 'Movie, anime or series', statuses: ['to watch', 'watching', 'watched', 'dropped'], done: ['watched'], active: ['watching'], unit: 'episodes' },
   { id: 'game', name: 'Games', one: 'game', conf: 'game', stat: 'guts', sub: 'Platform', statuses: ['to play', 'playing', 'played', 'finished', 'platinum', 'dropped'], done: ['played', 'finished', 'platinum'], active: ['playing'], unit: '% done' },
+  { id: 'workout', name: 'Gym sessions', one: 'session', conf: 'gym', stat: 'guts', sub: 'Plan day', statuses: ['planned', 'done', 'skipped'], done: ['done'], active: ['planned'] },
   { id: 'interview', name: 'Interviews', one: 'interview', conf: 'job', stat: 'proficiency', sub: 'Role and round', statuses: ['to schedule', 'scheduled', 'attended', 'awaiting result', 'cleared', 'offer', 'rejected', 'cancelled'], done: ['attended', 'awaiting result', 'cleared', 'offer', 'rejected'], active: ['scheduled', 'to schedule'] },
   { id: 'event', name: 'Events', one: 'event', conf: 'social', stat: 'charm', sub: 'Place', statuses: ['planned', 'attended', 'missed'], done: ['attended'], active: ['planned'] },
   { id: 'project', name: 'Projects', one: 'project', conf: 'work', stat: 'proficiency', sub: 'Stack', statuses: ['idea', 'active', 'paused', 'shipped'], done: ['shipped'], active: ['active'], unit: '% done' },
@@ -54,6 +55,10 @@ export interface Rec {
   start?: string; rating?: number; review?: string; notes?: string
   progress?: number; total?: number; chapters?: Chapter[]; tags?: string; updatedAt: number
 }
+/** One day of the gym plan, like "Day 1 · Legs & Core". Sets and reps are the target; each session logs what you did. */
+export interface GymExercise { name: string; sets?: number; reps?: string }
+export interface GymDay { id: string; name: string; focus: string; exercises: GymExercise[] }
+export interface GymPlan { days: GymDay[]; time?: string; start?: string; updatedAt?: number }
 export interface Entry { id: string; at: string; kind: EntryKind; text: string; stat?: StatId; confidant?: string; minutes?: number; note?: string }
 
 export interface Life {
@@ -65,6 +70,7 @@ export interface Life {
   agenda: AgendaItem[]
   log: Entry[]
   records?: Rec[]
+  gym?: GymPlan
   journal?: { fileId: string; name: string; applied: string[] }
 }
 
