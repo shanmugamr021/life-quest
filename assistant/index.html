@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Quest assistant</title>
+<style>
+:root{color-scheme:dark;--bg:#111114;--pan:#1c1c22;--ink:#f4f1ea;--mut:#a6a39b;--red:#e3262f;--yel:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 20px 40px}
+h1{font:800 30px/1.1 system-ui;margin:0 0 6px;letter-spacing:-.5px}h1 span{color:var(--red)}
+p{margin:8px 0}.mute{color:var(--mut)}.small{font-size:14px}
+.card{background:var(--pan);border-left:6px solid var(--red);padding:16px 18px;margin:18px 0}
+ol{margin:8px 0 0;padding-left:20px}li{margin:4px 0}
+button{font:inherit;font-weight:800;border:0;background:var(--red);color:#fff;padding:12px 18px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+#state{display:block;margin-top:10px}.ok{color:var(--yel)}.err{color:#ff8a8a}
+#log{list-style:none;padding:0;margin:8px 0 0}#log li{font-size:14px;color:var(--mut);border-top:1px solid #2c2c33;padding:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Life Quest <span>assistant</span></h1>
+<p class="mute">This page lets Life Quest's chat panel ask Claude. Keep this tab open while you use the chat.</p>
+<section class="card">
+<ol>
+<li>Press the button. Life Quest opens in a new tab, linked to this page.</li>
+<li>In that Life Quest tab, open the chat on the right and type what you did, like "skipped gym, only did cardio".</li>
+<li>Claude suggests changes. Nothing saves until you press Apply on each one.</li>
+</ol>
+<p style="margin-top:14px"><button id="link">Open Life Quest linked to Claude</button><span id="state" class="small" aria-live="polite"></span></p>
+<p class="small mute">The first time, Claude asks you to allow it on this page. If the link breaks, press the button again.</p>
+</section>
+<h2 class="small mute" style="margin:0">What Life Quest asked</h2>
+<ul id="log"></ul>
+</main>
+<script>
+{
+const LQ = 'https://shanmugamr021.github.io'
+const LQ_URL = LQ + '/life-quest/'
+const $ = id => document.getElementById(id)
+const state = $('state'), log = $('log')
+const say = (t, cls) => { state.textContent = t; state.className = 'small ' + (cls || '') }
+const note = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString() + ' · ' + t; log.prepend(li); while (log.children.length > 8) log.lastChild.remove() }
+let sample = null, acked = false, waitT = 0, queue = Promise.resolve()
+claude.use('sample').then(s => { sample = s; if (!s) say('Claude is not available in this view. Open this page in Claude.', 'err') })
+
+const errText = e => {
+  const c = e && e.code
+  if (c === 'not_granted' || c === 'sampling_disabled') return 'Claude was not allowed on this page. Allow it, then try again.'
+  if (c === 'rate_limited') return 'Claude is busy or your usage limit is reached. Try again a little later.'
+  if (c === 'invalid_json') return 'Claude\'s answer could not be read. Send the message again.'
+  if (c === 'prompt_too_large') return 'That message is too long. Send a shorter one.'
+  return 'Claude stopped. Send the message again.'
+}
+
+$('link').onclick = () => {
+  acked = false; clearTimeout(waitT)
+  let w = null
+  try { w = window.open('', 'life-quest-linked') } catch {}
+  if (!w) { say('Your browser blocked the new tab. Allow pop-ups for this page, then press the button again.', 'err'); return }
+  say('Linking…')
+  try { w.postMessage({ format: 'lq-claude-ready', ok: !!sample }, LQ) } catch {}
+  waitT = setTimeout(() => {
+    if (acked) return
+    try { w.location.href = LQ_URL + '#todo' } catch {}
+    say('Opening a linked Life Quest tab… keep this tab open.')
+    waitT = setTimeout(() => { if (!acked) say('Life Quest did not answer. Check that a new Life Quest tab opened, sign in there if asked, then press the button again.', 'err') }, 15000)
+  }, 1200)
+}
+
+addEventListener('message', e => {
+  if (e.origin !== LQ || !e.source) return
+  const d = e.data || {}
+  const reply = msg => { try { e.source.postMessage(msg, LQ) } catch {} }
+  if (d.format === 'lq-hello') { reply({ format: 'lq-claude-ready', ok: !!sample }); return }
+  if (d.format === 'lq-ack') { acked = true; clearTimeout(waitT); say('Linked. Use the Life Quest tab this page opened, and keep this tab open.', 'ok'); return }
+  if (d.format !== 'lq-ask' || typeof d.prompt !== 'string') return
+  queue = queue.then(async () => {
+    if (!sample) { reply({ format: 'lq-answer', requestId: d.requestId, error: 'Claude is not available on the assistant page.' }); return }
+    note('Life Quest asked: ' + String(d.label || 'a chat message').slice(0, 80))
+    say('Asking Claude… (the first time, allow Claude when asked)')
+    const opts = { modelTier: 'default', cache: false }
+    try {
+      const prompt = d.prompt.slice(0, 120000)
+      if (d.json) reply({ format: 'lq-answer', requestId: d.requestId, value: await sample.json(prompt, opts) })
+      else reply({ format: 'lq-answer', requestId: d.requestId, text: (await sample(prompt, opts)).text })
+      say('Sent Claude\'s answer back to Life Quest.', 'ok')
+    } catch (err) {
+      reply({ format: 'lq-answer', requestId: d.requestId, error: errText(err) })
+      say(errText(err), 'err')
+    }
+  })
+})
+}
+</script>
+</body>
+</html>

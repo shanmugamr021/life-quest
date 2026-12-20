@@ -1,3 +1,4 @@
+import { Assistant } from './Assistant'
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
 import { CONFIDANTS, KINDS, MOVED_KINDS, plannedOn, STATS, STORY_DESK, type Entry, type RecKind, type StatId } from './data'
@@ -215,6 +216,7 @@ function Dashboard() {
         {view === 'log' && <LogForm />}
         {view === 'history' && <History log={life.log} />}
       </main>
+      <Assistant />
       <footer className="band"><div className="wrap">Life Quest saves to the Life Quest folder in your Google Drive: life.json (stats, trackers, story and calendar), activity-log.csv and a daily copy in Backups.</div></footer>
     </>
   )
