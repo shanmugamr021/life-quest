@@ -2,28 +2,49 @@
 // Docked on the right on a wide screen, a full-screen sheet on a phone; folds to a small button.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { isDemo } from './demo'
-import { ASSISTANT_URL, askClaude, claudeLinked, onLinkChange, openedByAssistant } from './claudeLink'
-import { applyChange, buildPrompt, cleanChanges, describe, type Change } from './chatChanges'
-import { useLife } from './store'
+import { ASSISTANT_URL, askClaude, claudeLinked, onLinkChange, openedByAssistant, setLinkHandlers } from './claudeLink'
+import { applyChange, buildContext, buildPrompt, cleanChanges, describe, type Change } from './chatChanges'
+import { lifeSnapshot, useLife } from './store'
+import type { Life } from './data'
 
 type Card = { c: Change; state: 'open' | 'applied' | 'skipped' }
-type Msg = { id: string; who: 'me' | 'claude'; text: string; at: string; cards?: Card[]; error?: boolean }
+type Msg = { id: string; who: 'me' | 'claude'; text: string; at: string; cards?: Card[]; error?: boolean; via?: string }
 const KEY = () => `life-quest-chat-v1${isDemo() ? '-demo' : ''}`
 const load = (): Msg[] => { try { const v = JSON.parse(localStorage.getItem(KEY()) ?? '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
-const save = (m: Msg[]) => { try { localStorage.setItem(KEY(), JSON.stringify(m.slice(-80))) } catch { /* full */ } }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+// The chat lives in a small store so a message from the Claude chat page (by link or by the linked tab) can land in it.
+let chat: Msg[] = load()
+let openState = (() => { try { const v = localStorage.getItem('life-quest-chat-open'); return v ? v === '1' : typeof matchMedia === 'function' && matchMedia('(min-width: 901px)').matches } catch { return false } })()
+const subs = new Set<() => void>()
+const emit = () => subs.forEach(f => f())
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+function putChat(f: (m: Msg[]) => Msg[]) { chat = f(chat); try { localStorage.setItem(KEY(), JSON.stringify(chat.slice(-80))) } catch { /* full */ } emit() }
+function setOpen(v: boolean) { openState = v; try { localStorage.setItem('life-quest-chat-open', v ? '1' : '0') } catch { /* ignore */ } emit() }
+
+/** Changes sent from the Claude chat page: they show as cards in this chat, and nothing saves until you press Apply. */
+export function receiveChanges(life: Life, reply: unknown, changes: unknown, via: string) {
+  const cards = cleanChanges(life, changes).map(c => ({ c, state: 'open' as const }))
+  const n = Array.isArray(changes) ? changes.length : 0
+  const text = (typeof reply === 'string' && reply.trim() ? reply.trim().slice(0, 1500) : 'From your Claude chat.') + (n > cards.length ? ` (${n - cards.length} of the suggested changes didn't match anything here, so I left them out.)` : '')
+  putChat(m => [...m, { id: uid(), who: 'claude', text, at: new Date().toISOString(), cards, via }])
+  setOpen(true)
+  return cards.length
+}
+
+const current = (): Life => JSON.parse(lifeSnapshot())
+setLinkHandlers({ context: () => buildContext(current()), changes: (reply, changes) => receiveChanges(current(), reply, changes, 'linked') })
 
 export function Assistant() {
   const life = useLife()
   const linked = useSyncExternalStore(onLinkChange, claudeLinked)
-  const [open, setOpen] = useState(() => { const v = localStorage.getItem('life-quest-chat-open'); return v ? v === '1' : typeof matchMedia === 'function' && matchMedia('(min-width: 901px)').matches })
-  const [msgs, setMsgs] = useState<Msg[]>(load)
+  const open = useSyncExternalStore(subscribe, () => openState)
+  const msgs = useSyncExternalStore(subscribe, () => chat)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const logRef = useRef<HTMLDivElement>(null)
-  const put = (f: (m: Msg[]) => Msg[]) => setMsgs(m => { const n = f(m); save(n); return n })
-  useEffect(() => { localStorage.setItem('life-quest-chat-open', open ? '1' : '0'); document.body.classList.toggle('chat-open', open) }, [open])
+  const put = putChat
+  useEffect(() => { document.body.classList.toggle('chat-open', open) }, [open])
   useEffect(() => { const el = logRef.current; if (el) el.scrollTop = el.scrollHeight }, [msgs, busy, open])
 
   async function send(e?: React.FormEvent) {
@@ -63,8 +84,8 @@ export function Assistant() {
       </header>
       {!linked && <div className="chat-link small">
         {openedByAssistant()
-          ? <>The Life Quest assistant tab was closed or reloaded. Open it again, press its button, and use the Life Quest tab it opens. <button className="b g sm" onClick={copyLink}>{copied ? 'Link copied' : 'Copy assistant link'}</button></>
-          : <>To chat, open the <a href={ASSISTANT_URL} target="_blank" rel="noopener noreferrer">Life Quest assistant</a> in Claude and press <b>Open Life Quest linked to Claude</b>. Use the Life Quest tab it opens, and keep the assistant tab open.</>}
+          ? <>The Life Quest chat tab in Claude was closed or reloaded. Open it again and press <b>Open Life Quest</b> there. <button className="b g sm" onClick={copyLink}>{copied ? 'Link copied' : 'Copy chat link'}</button></>
+          : <><a className="b sm" href={ASSISTANT_URL} target="_blank" rel="noopener noreferrer">Connect Claude</a><span>Opens the Life Quest chat in Claude, which also works in the Claude app on your phone. Type your update there and press <b>Send to Life Quest</b>: the changes land here as cards to Apply.</span></>}
       </div>}
       <div className="chat-log" ref={logRef}>
         {!msgs.length && <p className="small chat-hint">Tell me what you did, like "skipped gym today, only did 20 min cardio" or "EPAM interview done, waiting for the result". I'll line up the changes; each one saves only when you press Apply.</p>}

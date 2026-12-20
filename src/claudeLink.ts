@@ -14,6 +14,9 @@ export const claudeLinked = () => !!link && !link.win.closed
 /** This tab was opened by the assistant page. Such a tab can't open claude.ai itself (the browser blocks it). */
 export const openedByAssistant = () => window.name === 'life-quest-linked'
 export const onLinkChange = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+/** What the Claude chat page may ask of this tab: today's context (to-dos, trackers) and changes to show as cards. */
+let handlers: { context: () => unknown; changes: (reply: unknown, changes: unknown) => number } | null = null
+export const setLinkHandlers = (h: typeof handlers) => { handlers = h }
 
 addEventListener('message', e => {
   const d = e.data || {}
@@ -24,6 +27,9 @@ addEventListener('message', e => {
     subs.forEach(f => f())
     return
   }
+  const answer = (msg: object) => { try { (e.source as Window).postMessage(msg, e.origin) } catch { /* closed */ } }
+  if (d.format === 'lq-context' && handlers) { answer({ format: 'lq-context-data', requestId: d.requestId, context: handlers.context() }); return }
+  if (d.format === 'lq-changes' && handlers) { answer({ format: 'lq-changes-ok', requestId: d.requestId, shown: handlers.changes(d.reply, d.changes) }); return }
   const w = typeof d.requestId === 'string' ? waiters.get(d.requestId) : undefined
   if (!w || d.format !== 'lq-answer') return
   waiters.delete(d.requestId)

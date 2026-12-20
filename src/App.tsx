@@ -1,4 +1,4 @@
-import { Assistant } from './Assistant'
+import { Assistant, receiveChanges } from './Assistant'
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
 import { CONFIDANTS, KINDS, MOVED_KINDS, plannedOn, STATS, STORY_DESK, type Entry, type RecKind, type StatId } from './data'
@@ -10,7 +10,7 @@ import { Overview } from './Overview'
 import { importText, Records } from './Records'
 import { isDemo } from './demo'
 import { clearImport, decodeImport, describeImport, pendingImport } from './linkImport'
-import { gymAhead, gymNextIndex, routineCount, routineDays, sleptMinutes, addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife } from './store'
+import { gymAhead, gymNextIndex, routineCount, routineDays, sleptMinutes, addAgenda, addObjective, canUndo, completion, confRank, logActivity, removeAgenda, removeObjective, statPoint, toggleObjective, undo, useLife, lifeSnapshot } from './store'
 import { folderUrl, isSyncing, resumeSync, useSyncState } from './sync/driveSync'
 import { getApiKey, linkJournal, refreshJournal, setApiKey, useJournal } from './sync/journal'
 
@@ -68,7 +68,13 @@ function LinkImport() {
   useEffect(() => {
     const data = pendingImport()
     if (!data) return
-    decodeImport(data).then(t => { setText(t); setWhat(describeImport(t)) })
+    decodeImport(data).then(t => {
+      // changes from the Claude chat page go to the chat as cards to Apply, not straight in
+      let j: { format?: string; reply?: unknown; changes?: unknown } | null = null
+      try { j = JSON.parse(t) } catch { /* not JSON */ }
+      if (j?.format === 'life-quest-changes') { clearImport(); const n = receiveChanges(JSON.parse(lifeSnapshot()), j.reply, j.changes, 'link'); setMsg(n ? `Your Claude chat sent ${n} change${n === 1 ? '' : 's'}. Check ${n === 1 ? 'it' : 'them'} in the chat on the right and press Apply.` : "Your Claude chat sent changes, but none matched your to-dos or trackers here."); return }
+      setText(t); setWhat(describeImport(t))
+    })
       .catch(() => { clearImport(); setMsg("That import link didn't open: it may have been cut short. Ask for it again.") })
   }, [])
   if (!text && !msg) return null

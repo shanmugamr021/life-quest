@@ -5,94 +5,193 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life Quest assistant</title>
 <style>
-:root{color-scheme:dark;--bg:#111114;--pan:#1c1c22;--ink:#f4f1ea;--mut:#a6a39b;--red:#e3262f;--yel:#ffd23f}
+:root{color-scheme:dark;--bg:#111114;--pan:#1c1c22;--pan2:#25252c;--ink:#f4f1ea;--mut:#a6a39b;--red:#e3262f;--yel:#ffd23f;--grn:#6fcf73}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:640px;margin:0 auto;padding:28px 20px 40px}
-h1{font:800 30px/1.1 system-ui;margin:0 0 6px;letter-spacing:-.5px}h1 span{color:var(--red)}
-p{margin:8px 0}.mute{color:var(--mut)}.small{font-size:14px}
-.card{background:var(--pan);border-left:6px solid var(--red);padding:16px 18px;margin:18px 0}
-ol{margin:8px 0 0;padding-left:20px}li{margin:4px 0}
-button{font:inherit;font-weight:800;border:0;background:var(--red);color:#fff;padding:12px 18px;min-height:44px;cursor:pointer}
-button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-#state{display:block;margin-top:10px}.ok{color:var(--yel)}.err{color:#ff8a8a}
-#log{list-style:none;padding:0;margin:8px 0 0}#log li{font-size:14px;color:var(--mut);border-top:1px solid #2c2c33;padding:6px 0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:4px solid var(--red);background:#16161b}
+h1{font:800 20px/1.1 system-ui;margin:0;margin-right:auto}h1 span{color:var(--red)}
+.st{font-size:12px;font-weight:800;padding:3px 8px;background:#3a2a2a;color:#ffb0b0}.st.on{background:#3a3412;color:var(--yel)}
+button{font:inherit;font-weight:800;border:0;background:var(--red);color:#fff;padding:10px 16px;min-height:44px;cursor:pointer}
+button.g{background:#2b2b31;color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:760px;width:100%;margin:0 auto}
+.hint{color:var(--mut);font-size:15px}
+.m{max-width:90%;padding:10px 14px;white-space:pre-wrap}
+.me{align-self:flex-end;background:var(--red);color:#fff}
+.cl{align-self:flex-start;background:var(--pan)}.cl.err{border-left:4px solid var(--yel)}
+.chg{margin:8px 0 0;padding:0;list-style:none;font-size:14px}.chg li{background:var(--pan2);border-left:4px solid var(--yel);padding:6px 10px;margin-top:6px}
+.send{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sent{color:var(--grn);font-size:14px}
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #2c2c33;max-width:760px;width:100%;margin:0 auto}
+textarea{flex:1;resize:none;font:inherit;background:var(--pan);color:var(--ink);border:1px solid #333;padding:10px}
+#note{font-size:13px;color:var(--mut);padding:0 16px 10px;max-width:760px;width:100%;margin:0 auto}
 </style>
 </head>
 <body>
-<main>
-<h1>Life Quest <span>assistant</span></h1>
-<p class="mute">This page lets Life Quest's chat panel ask Claude. Keep this tab open while you use the chat.</p>
-<section class="card">
-<ol>
-<li>Press the button. Life Quest opens in a new tab, linked to this page.</li>
-<li>In that Life Quest tab, open the chat on the right and type what you did, like "skipped gym, only did cardio".</li>
-<li>Claude suggests changes. Nothing saves until you press Apply on each one.</li>
-</ol>
-<p style="margin-top:14px"><button id="link">Open Life Quest linked to Claude</button><span id="state" class="small" aria-live="polite"></span></p>
-<p class="small mute">The first time, Claude asks you to allow it on this page. If the link breaks, press the button again.</p>
-</section>
-<h2 class="small mute" style="margin:0">What Life Quest asked</h2>
-<ul id="log"></ul>
-</main>
+<header>
+<h1>Life Quest <span>chat</span></h1>
+<span id="st" class="st">Life Quest not open</span>
+<button id="openlq" class="g">Open Life Quest</button>
+<button id="clear" class="g">Clear</button>
+</header>
+<div id="log" aria-live="polite">
+<p class="hint">Tell me what you did, like "skipped gym today, only did 20 min cardio" or "EPAM interview done, waiting for the result". I'll suggest the changes. Press <b>Send to Life Quest</b> and they show up there as cards; nothing saves until you press Apply in Life Quest.</p>
+</div>
+<form id="f"><label for="q" style="position:absolute;left:-9999px">Message</label><textarea id="q" rows="2" maxlength="2000" placeholder="What did you do?"></textarea><button id="go">Send</button></form>
+<p id="note">The first time, Claude asks you to allow it on this page. When Life Quest is open from here, I also see your to-dos and trackers, so the changes match better.</p>
 <script>
 {
 const LQ = 'https://shanmugamr021.github.io'
 const LQ_URL = LQ + '/life-quest/'
+const NAME = 'life-quest-linked'
 const $ = id => document.getElementById(id)
-const state = $('state'), log = $('log')
-const say = (t, cls) => { state.textContent = t; state.className = 'small ' + (cls || '') }
-const note = t => { const li = document.createElement('li'); li.textContent = new Date().toLocaleTimeString() + ' · ' + t; log.prepend(li); while (log.children.length > 8) log.lastChild.remove() }
-let sample = null, acked = false, waitT = 0, queue = Promise.resolve()
-claude.use('sample').then(s => { sample = s; if (!s) say('Claude is not available in this view. Open this page in Claude.', 'err') })
+const log = $('log'), st = $('st'), q = $('q'), go = $('go')
+let sample = null, lq = null, busy = false
+const pending = new Map()
+claude.use('sample').then(s => { sample = s; if (!s) add('cl err', 'Claude is not available in this view. Open this page in Claude.') })
+
+let hist = []
+try { hist = JSON.parse(localStorage.getItem('lq-chat') || '[]') } catch {}
+const keep = () => { try { localStorage.setItem('lq-chat', JSON.stringify(hist.slice(-40))) } catch {} }
+
+function setLinked(w) { lq = w; st.textContent = w ? 'Life Quest linked' : 'Life Quest not open'; st.className = 'st' + (w ? ' on' : '') }
+const linked = () => lq && !lq.closed
+
+function add(cls, text) { const d = document.createElement('div'); d.className = 'm ' + cls; const p = document.createElement('div'); p.textContent = text; d.append(p); log.append(d); log.scrollTop = log.scrollHeight; return d }
+
+function line(c) {
+  const w = s => String(s ?? '').slice(0, 120)
+  switch (c.type) {
+    case 'tick': return `Tick "${w(c.todo || c.id)}"${c.date ? ' for ' + c.date : ''}`
+    case 'skip': return `Skip "${w(c.todo || c.id)}" today`
+    case 'log': return `Log "${w(c.text)}"${c.minutes ? ', ' + c.minutes + ' min' : ''}`
+    case 'record': return `${w(c.kind || 'Tracker')}: ${w(c.match || c.title || c.id)} → ${w(c.status)}${c.notes ? ' (' + w(c.notes) + ')' : ''}`
+    case 'objective': return `Main story: ${c.done === false ? 'reopen' : 'clear'} "${w(c.title || c.id)}"`
+    case 'sleep': return `${c.which === 'wake' ? 'Woke up' : 'Went to bed'} at ${w(c.time)}`
+    case 'agenda': return `Calendar: ${w(c.title)}, ${w(c.date)} ${w(c.time)}`
+    default: return null
+  }
+}
+
+function showAnswer(reply, changes) {
+  const d = add('cl', reply)
+  const list = changes.map(c => [c, line(c)]).filter(x => x[1])
+  if (!list.length) return
+  const ul = document.createElement('ul'); ul.className = 'chg'
+  for (const [, t] of list) { const li = document.createElement('li'); li.textContent = t; ul.append(li) }
+  const bar = document.createElement('div'); bar.className = 'send'
+  const b = document.createElement('button'); b.textContent = 'Send to Life Quest'
+  const s = document.createElement('span'); s.className = 'sent'
+  b.onclick = () => sendToLQ(reply, list.map(x => x[0]), b, s)
+  bar.append(b, s); d.append(ul, bar); log.scrollTop = log.scrollHeight
+}
+for (const h of hist) h.who === 'me' ? add('me', h.text) : showAnswer(h.text, h.changes || [])
+
+// talk to the linked Life Quest tab
+function ask(format, extra, ms) {
+  return new Promise(res => {
+    if (!linked()) return res(null)
+    const requestId = Math.random().toString(36).slice(2)
+    const t = setTimeout(() => { pending.delete(requestId); res(null) }, ms)
+    pending.set(requestId, v => { clearTimeout(t); res(v) })
+    try { lq.postMessage({ format, requestId, ...extra }, LQ) } catch { clearTimeout(t); res(null) }
+  })
+}
+addEventListener('message', e => {
+  if (e.origin !== LQ || !e.source) return
+  const d = e.data || {}
+  const reply = m => { try { e.source.postMessage(m, LQ) } catch {} }
+  if (d.format === 'lq-hello') { reply({ format: 'lq-claude-ready', ok: !!sample }); return }
+  if (d.format === 'lq-ack') { setLinked(e.source); return }
+  if ((d.format === 'lq-context-data' || d.format === 'lq-changes-ok') && pending.has(d.requestId)) { pending.get(d.requestId)(d); pending.delete(d.requestId); return }
+  if (d.format === 'lq-ask' && typeof d.prompt === 'string') {
+    // Life Quest's own chat panel asks Claude through this page
+    if (!sample) { reply({ format: 'lq-answer', requestId: d.requestId, error: 'Claude is not available on the assistant page.' }); return }
+    const p = d.json ? sample.json(d.prompt.slice(0, 120000), { modelTier: 'default', cache: false }).then(v => ({ value: v })) : sample(d.prompt.slice(0, 120000), { modelTier: 'default', cache: false }).then(r => ({ text: r.text }))
+    p.then(v => reply({ format: 'lq-answer', requestId: d.requestId, ...v }), err => reply({ format: 'lq-answer', requestId: d.requestId, error: errText(err) }))
+  }
+})
+
+function openLQ(hash) {
+  let w = null
+  try { w = window.open(LQ_URL + (hash || '#todo'), NAME) } catch {}
+  return w
+}
+$('openlq').onclick = () => { if (linked()) { try { lq.focus() } catch {} return } if (!openLQ()) add('cl err', 'Your browser blocked the new tab. Allow pop-ups for this page, then press Open Life Quest again.') }
+$('clear').onclick = () => { hist = []; keep(); log.querySelectorAll('.m').forEach(x => x.remove()) }
+
+async function gz64(text) {
+  const s = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
+  const b = new Uint8Array(await new Response(s).arrayBuffer())
+  let bin = ''; for (const x of b) bin += String.fromCharCode(x)
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+async function sendToLQ(reply, changes, b, s) {
+  b.disabled = true
+  const ok = await ask('lq-changes', { reply, changes }, 1500)
+  if (ok) { s.textContent = 'Sent to your Life Quest tab. Press Apply there.'; try { lq.focus() } catch {} return }
+  const data = await gz64(JSON.stringify({ format: 'life-quest-changes', reply, changes }))
+  const w = openLQ('#import=' + data)
+  if (!w) { b.disabled = false; s.textContent = 'Your browser blocked the new tab. Allow pop-ups, then press Send again.'; return }
+  s.textContent = 'Opened Life Quest with these changes. Press Apply there.'
+}
 
 const errText = e => {
   const c = e && e.code
   if (c === 'not_granted' || c === 'sampling_disabled') return 'Claude was not allowed on this page. Allow it, then try again.'
   if (c === 'rate_limited') return 'Claude is busy or your usage limit is reached. Try again a little later.'
-  if (c === 'invalid_json') return 'Claude\'s answer could not be read. Send the message again.'
-  if (c === 'prompt_too_large') return 'That message is too long. Send a shorter one.'
-  return 'Claude stopped. Send the message again.'
+  if (c === 'invalid_json') return 'Claude\'s answer could not be read. Send it again.'
+  return 'Claude stopped. Send it again.'
 }
 
-$('link').onclick = () => {
-  acked = false; clearTimeout(waitT)
-  let w = null
-  try { w = window.open('', 'life-quest-linked') } catch {}
-  if (!w) { say('Your browser blocked the new tab. Allow pop-ups for this page, then press the button again.', 'err'); return }
-  say('Linking…')
-  try { w.postMessage({ format: 'lq-claude-ready', ok: !!sample }, LQ) } catch {}
-  waitT = setTimeout(() => {
-    if (acked) return
-    try { w.location.href = LQ_URL + '#todo' } catch {}
-    say('Opening a linked Life Quest tab… keep this tab open.')
-    waitT = setTimeout(() => { if (!acked) say('Life Quest did not answer. Check that a new Life Quest tab opened, sign in there if asked, then press the button again.', 'err') }, 15000)
-  }, 1200)
+function prompt(ctx, message) {
+  const today = new Date(), ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  const turns = hist.slice(-8).map(h => `${h.who === 'me' ? 'Shan' : 'You'}: ${h.text}`).join('\n')
+  const ids = ctx ? `- Use only ids that appear in his data below.` : `- You can't see his data. Name to-dos with "todo": words from the to-do's title (like "gym", "sunscreen"), and existing trackers with "match": words from the title (like the company name). Life Quest matches them.`
+  return `You are the chat for Life Quest, Shan's Persona-style life tracker. Shan types plain updates about his day. Turn them into changes and answer briefly.
+
+Tone: a warm, witty friend. Mostly English with an occasional Tamil word where it fits (dai, seri, super). One to three short sentences. Never romantic. Cheer real effort; no lectures.
+
+Rules:
+- Suggest only changes his words support. Never invent things. If something is unclear (which interview, which day), ask one short question and suggest no change for it.
+${ids}
+- Dates are YYYY-MM-DD; today is ${ymd}. Never a future date for something already done.
+- A to-do he did: {"type":"tick","id" or "todo":…}. A to-do he skipped: {"type":"skip","id" or "todo":…} (skipping the gym to-do moves that workout to tomorrow).
+- Anything worth logging (a cardio session, a walk, a call with a friend): {"type":"log","text":"…","stat":"knowledge|guts|proficiency|kindness|charm","area":"gym|run|work|job|social|self|lit|game|anime|scaler|bed|money|prep","minutes":n}. Log a partial workout this way too, alongside skipping the full one.
+- A tracker change: {"type":"record","id" or "match":…,"kind":"interview|watch|game|event|project|cert","status":…,"date":…,"notes":"…"}. Interview statuses: to schedule, scheduled, attended, awaiting result, cleared, offer, rejected, cancelled. A finished interview with no result yet is "attended" (or "awaiting result" if he is waiting). A new entry: {"type":"record","kind":…,"title":…,"status":…,"date":…}.
+- A main story step cleared: {"type":"objective","id" or "title":…,"done":true}. Wake-up or bedtime: {"type":"sleep","which":"wake"|"bed","time":"HH:MM"}. Something coming up: {"type":"agenda","date":…,"time":…,"title":…}.
+- At most 6 changes. Nothing saves until he presses Apply in Life Quest, so say "I've lined up", not "I've done".
+${ctx ? `\nHis data now:\n${JSON.stringify(ctx)}\n` : ''}
+Recent chat:
+${turns || '(none)'}
+
+Shan: ${message}
+
+Reply with only JSON: {"reply":"<your short answer>","changes":[…]}`
 }
 
-addEventListener('message', e => {
-  if (e.origin !== LQ || !e.source) return
-  const d = e.data || {}
-  const reply = msg => { try { e.source.postMessage(msg, LQ) } catch {} }
-  if (d.format === 'lq-hello') { reply({ format: 'lq-claude-ready', ok: !!sample }); return }
-  if (d.format === 'lq-ack') { acked = true; clearTimeout(waitT); say('Linked. Use the Life Quest tab this page opened, and keep this tab open.', 'ok'); return }
-  if (d.format !== 'lq-ask' || typeof d.prompt !== 'string') return
-  queue = queue.then(async () => {
-    if (!sample) { reply({ format: 'lq-answer', requestId: d.requestId, error: 'Claude is not available on the assistant page.' }); return }
-    note('Life Quest asked: ' + String(d.label || 'a chat message').slice(0, 80))
-    say('Asking Claude… (the first time, allow Claude when asked)')
-    const opts = { modelTier: 'default', cache: false }
-    try {
-      const prompt = d.prompt.slice(0, 120000)
-      if (d.json) reply({ format: 'lq-answer', requestId: d.requestId, value: await sample.json(prompt, opts) })
-      else reply({ format: 'lq-answer', requestId: d.requestId, text: (await sample(prompt, opts)).text })
-      say('Sent Claude\'s answer back to Life Quest.', 'ok')
-    } catch (err) {
-      reply({ format: 'lq-answer', requestId: d.requestId, error: errText(err) })
-      say(errText(err), 'err')
-    }
-  })
-})
+$('f').onsubmit = async e => {
+  e.preventDefault()
+  const text = q.value.trim()
+  if (!text || busy) return
+  if (!sample) { add('cl err', 'Claude is not available in this view. Open this page in Claude.'); return }
+  busy = true; go.disabled = true
+  add('me', text); q.value = ''
+  const wait = add('cl', 'Thinking…')
+  try {
+    const ctxMsg = await ask('lq-context', {}, 1200)
+    const v = await sample.json(prompt(ctxMsg && ctxMsg.context, text), { modelTier: 'default', cache: false })
+    wait.remove()
+    const reply = v && typeof v.reply === 'string' && v.reply.trim() ? v.reply.trim() : 'Here is what I would change.'
+    const changes = v && Array.isArray(v.changes) ? v.changes.slice(0, 8) : []
+    hist.push({ who: 'me', text }, { who: 'claude', text: reply, changes }); keep()
+    showAnswer(reply, changes)
+  } catch (err) {
+    wait.remove(); add('cl err', errText(err))
+    hist.push({ who: 'me', text }); keep()
+  } finally { busy = false; go.disabled = false; q.focus() }
+}
+q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit() } })
 }
 </script>
 </body>
