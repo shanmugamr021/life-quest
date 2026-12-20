@@ -67,6 +67,9 @@ export interface Rec {
    *  and a word count for a story whose text is kept elsewhere. */
   short?: boolean; contest?: Contest; target?: number; due?: string; fixes?: Fix[]; wc?: number
   /** Writing only: the chat where you play this story's scenes (a claude.ai address). */ chat?: string
+  /** Writing only, for the story library: a few lines on what the story is, where it stands, its Google Drive folder and its place in the list.
+   *  The story files themselves stay in your Drive; only this summary and the link live in Life Quest. */
+  summary?: string; state?: string; drive?: string; order?: number
 }
 /** One day of the gym plan, like "Day 1 · Legs & Core". Sets and reps are the target; each session logs what you did. */
 export interface GymExercise { name: string; sets?: number; reps?: string }

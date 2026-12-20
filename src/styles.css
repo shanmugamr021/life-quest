@@ -304,3 +304,10 @@ nav.scroll{scrollbar-width:none}nav.scroll::-webkit-scrollbar{display:none}
 .sqb{height:8px;background:#333;margin:4px 0 8px;transform:skew(-20deg)}.sqb i{display:block;height:100%;background:var(--red)}
 .sql li.nx{border-left-color:var(--yel)}.sql li.met .tx b{text-decoration:line-through}
 .nxs{display:block;margin-top:6px;font-size:14px;color:var(--yel)}.nxs .b{margin-left:6px}
+/* Story library */
+.lib{display:grid;gap:10px}.lib input[type=search]{max-width:520px}
+.libl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.libi{background:var(--pan);padding:14px 16px;display:grid;gap:6px;align-content:start;border-left:4px solid var(--red)}
+.libi p{margin:0;line-height:1.5}.libi .b{justify-self:start}
+.libh{display:flex;gap:8px;align-items:baseline;justify-content:space-between}.libh b{font-size:18px}
+.lst{font-size:13px;font-weight:800;padding:2px 8px;background:#2b2b31;text-transform:uppercase;flex:none}
