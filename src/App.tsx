@@ -1,8 +1,6 @@
-import { Cast } from './Cast'
-import { MyWriting } from './MyWriting'
 import { useEffect, useState, type FormEvent } from 'react'
 import { clientIdIsBuiltIn, getClientId, setClientId, signInWithGoogle, signOut, useUser } from './auth/auth'
-import { CONFIDANTS, KINDS, plannedOn, STATS, type Entry, type RecKind, type StatId } from './data'
+import { CONFIDANTS, KINDS, MOVED_KINDS, plannedOn, STATS, STORY_DESK, type Entry, type RecKind, type StatId } from './data'
 import { CountUp, Radar, reduced, SectionHead } from './ui'
 import { clock, dueLabel as dayLabel } from './Todo'
 import { Gym } from './Gym'
@@ -122,7 +120,7 @@ const VIEWS = [
   ['home', 'Home', 'Your day, your completion and every area at a glance.'],
   ['todo', 'To-do', 'Daily, weekly and one-time goals, plus wake-up and bedtime.'],
   ['overview', 'Dashboard', 'Every area of life in one view.'],
-  ['trackers', 'Trackers', 'Books, writing, movies and anime, games, interviews and more.'],
+  ['trackers', 'Trackers', 'Movies and anime, games, gym sessions, interviews, events, projects and certifications.'],
   ['writing', 'My writing', 'Novel writing chapter by chapter, and your short stories collection.'],
   ['cast', 'Story cast', 'Characters from your own stories, ranked by the scenes you play and the chapters you write.'],
   ['gym', 'Gym', 'Your split, what is next, and today\'s session log.'],
@@ -135,6 +133,16 @@ const VIEWS = [
   ['history', 'History', 'Every change, newest first.'],
 ] as const
 type View = typeof VIEWS[number][0]
+/** My writing and Story cast now live in Story Desk; their old addresses show where they went. */
+const MOVED_VIEWS: ReadonlySet<string> = new Set(['writing', 'cast'])
+function Moved() {
+  return (
+    <section className="band"><div className="wrap">
+      <SectionHead title="Moved to Story Desk" sub="Your stories, story to-do, story cast and books now live in Story Desk, your separate stories app. Nothing was deleted here." figs={[]} />
+      <a className="b" href={STORY_DESK} target="_blank" rel="noopener noreferrer">Open Story Desk</a>
+    </div></section>
+  )
+}
 const readView = (): View => { const raw = location.hash.slice(1), h = raw === 'shorts' || raw === 'story-todo' ? 'writing' : raw === 'confidants' ? 'areas' : raw; return (VIEWS.find(v => v[0] === h)?.[0] ?? 'home') as View }
 
 /** One section at a time, picked from the nav or the home deck; the address (#todo, #gym…) keeps your place. */
@@ -176,8 +184,8 @@ function Dashboard() {
   useTilt()
   const view = useView()
   const [now, setNow] = useState(new Date())
-  const [kind, setKind] = useState<RecKind>('book')
-  const goKind = (k: RecKind) => { if (k !== 'workout' && k !== 'writing') setKind(k); goView(k === 'workout' ? 'gym' : k === 'writing' ? 'writing' : 'trackers') }
+  const [kind, setKind] = useState<RecKind>('watch')
+  const goKind = (k: RecKind) => { if (MOVED_KINDS.includes(k)) { window.open(STORY_DESK, '_blank', 'noopener'); return } if (k !== 'workout') setKind(k); goView(k === 'workout' ? 'gym' : 'trackers') }
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t) }, [])
   const life = useLife()
   // On a phone the nav scrolls sideways: keep the open section's button in view.
@@ -188,7 +196,8 @@ function Dashboard() {
       <SyncBar />
       <LinkImport />
       <nav className="scroll" aria-label="Sections">
-        {VIEWS.map(([h, t]) => <a key={h} href={`#${h}`} aria-current={view === h ? 'page' : undefined}>{t}</a>)}
+        {VIEWS.filter(v => !MOVED_VIEWS.has(v[0])).map(([h, t]) => <a key={h} href={`#${h}`} aria-current={view === h ? 'page' : undefined}>{t}</a>)}
+        <a href={STORY_DESK} target="_blank" rel="noopener noreferrer" title="Your stories, story cast and books are in Story Desk">Story Desk ↗</a>
         <button className="b g sm" disabled={!canUndo()} onClick={undo}>Undo</button>
       </nav>
       <main className="view" key={view}>
@@ -196,8 +205,7 @@ function Dashboard() {
         {view === 'todo' && <Todo />}
         {view === 'overview' && <Overview go={goKind} />}
         {view === 'trackers' && <Records kind={kind} setKind={setKind} />}
-        {view === 'writing' && <MyWriting />}
-        {view === 'cast' && <Cast />}
+        {MOVED_VIEWS.has(view) && <Moved />}
         {view === 'gym' && <Gym />}
         {view === 'stats' && <Stats />}
         {view === 'journal' && <Journal />}
@@ -227,8 +235,8 @@ function Home({ now }: { now: Date }) {
   const dailyLeft = daily.filter(r => !routineDays(life, r).has(t) && !r.skipped?.includes(t)).length
   const facts: Partial<Record<View, string>> = {
     todo: rts.length ? `${dailyLeft} daily left today · ${onceLeft} one-time` : 'Import your starter file',
-    overview: `${(life.records ?? []).length} records across ${KINDS.length} trackers`,
-    trackers: `${(life.records ?? []).length} records`,
+    overview: `${(life.records ?? []).filter(r => !MOVED_KINDS.includes(r.kind)).length} records across ${KINDS.length - MOVED_KINDS.length} trackers`,
+    trackers: `${(life.records ?? []).filter(r => !MOVED_KINDS.includes(r.kind)).length} records`,
     writing: (() => { const w = (life.records ?? []).filter(r => r.kind === 'writing'); const sh = w.filter(r => r.short).length; return w.length ? `${w.length - sh} novels and long stories · ${sh} short stories` : 'No stories yet' })(),
     cast: life.cast?.length ? `${life.cast.length} characters · ${life.cast.reduce((a, c) => a + c.scenes.length, 0)} scenes played` : 'No characters yet',
     gym: life.gym ? `${life.gym.days.length}-day split` : 'No plan yet',
@@ -274,7 +282,7 @@ function Home({ now }: { now: Date }) {
       <section className="band deckband">
         <div className="wrap">
           <div className="deck">
-            {VIEWS.filter(v => v[0] !== 'home').map(([id, name, blurb], i) => (
+            {VIEWS.filter(v => v[0] !== 'home' && !MOVED_VIEWS.has(v[0])).map(([id, name, blurb], i) => (
               <a key={id} href={`#${id}`} className={`dk tilt ${id === 'todo' ? 'wide' : ''}`} style={{ '--i': i } as React.CSSProperties}>
                 <span className="no">{String(i + 1).padStart(2, '0')}</span>
                 <b>{name}</b>

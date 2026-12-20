@@ -1,6 +1,6 @@
 // The trackers: books (with chapter notes and reviews), watched, games, interviews, events, projects and certifications.
 import { useMemo, useState, type FormEvent } from 'react'
-import { KINDS, kindInfo, words, type Chapter, type Rec, type RecKind } from './data'
+import { KINDS, kindInfo, MOVED_KINDS, words, type Chapter, type Rec, type RecKind } from './data'
 import { Desk, Fixes, Play } from './Writing'
 import { fromBookmory, fromInterviews, fromLibrary, fromList, looksLikeLibrary, fromNetflix, fromStarter, looksLikeBookmory, looksLikeInterviews, looksLikeList, looksLikeNetflix } from './importers'
 import { SectionHead } from './ui'
@@ -57,7 +57,7 @@ export function Records({ kind, setKind, embed }: { kind: RecKind; setKind: (k: 
         <SectionHead title="Trackers" sub={`${info.name}: everything you have, are on now, or want to get to.`}
           figs={[{ label: 'in the list', n: all.length }, { label: 'done', n: all.filter(r => info.done.includes(r.status)).length }, { label: 'on now', n: all.filter(r => info.active.includes(r.status)).length }]} />
         <div className="tabs" role="tablist">
-          {KINDS.map(k => (
+          {KINDS.filter(k => !MOVED_KINDS.includes(k.id)).map(k => (
             <button key={k.id} role="tab" aria-selected={k.id === kind} className={k.id === kind ? 'on' : ''} onClick={() => { if (k.id === 'writing') { location.hash = 'writing'; return } setKind(k.id); setStatus('all'); setQ(''); setOpen(null); setN(30) }}>
               {k.name} <span>{(life.records ?? []).filter(r => r.kind === k.id).length}</span>
             </button>))}

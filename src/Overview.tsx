@@ -1,5 +1,5 @@
 // The master dashboard: every tracker and every channel in one view.
-import { CONFIDANTS, KINDS, type RecKind } from './data'
+import { CONFIDANTS, KINDS, MOVED_KINDS, type RecKind } from './data'
 import { useLife } from './store'
 import { storyWords } from './Records'
 import { CountUp, SectionHead } from './ui'
@@ -10,7 +10,7 @@ export function Overview({ go }: { go: (k: RecKind) => void }) {
   const life = useLife()
   const recs = life.records ?? []
   const year = String(new Date().getFullYear())
-  const tiles = KINDS.map(k => {
+  const tiles = KINDS.filter(k => !MOVED_KINDS.includes(k.id)).map(k => {
     const mine = recs.filter(r => r.kind === k.id)
     const done = mine.filter(r => k.done.includes(r.status))
     return { k, total: mine.length, done: done.length, thisYear: done.filter(r => (r.date ?? '').startsWith(year)).length, active: mine.filter(r => k.active.includes(r.status)) }

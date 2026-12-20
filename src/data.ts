@@ -32,6 +32,9 @@ export interface Objective { id: string; title: string; detail: string; when?: s
 export interface AgendaItem { id: string; date: string; time: string; title: string; key?: boolean }
 export type EntryKind = 'log' | 'stat' | 'confidant' | 'story' | 'agenda' | 'journal' | 'record' | 'system'
 
+/** Stories, story cast and books moved to the separate Story Desk app (Shan's choice, 20 Dec 2026). Their records stay in this file, hidden. */
+export const STORY_DESK = 'https://shanmugamr021.github.io/story-desk/'
+export const MOVED_KINDS: readonly string[] = ['writing', 'book']
 /** Trackers: every book, watch, game, interview, event, project and certification is one record. */
 export type RecKind = 'writing' | 'book' | 'watch' | 'game' | 'workout' | 'interview' | 'event' | 'project' | 'cert'
 export interface KindInfo { id: RecKind; name: string; one: string; conf: string; stat: StatId; sub: string; statuses: string[]; done: string[]; active: string[]; unit?: string }
